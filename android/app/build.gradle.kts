@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -40,15 +42,81 @@ require(islandVersion.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)
     "Некорректная версия в package.json"
 }
 
+// The proprietary desktop/mobile SDK stays on the developer's machine. Pick the
+// mobile release artifact by its exact suffix, without unpacking the full archive.
+val sdkZip = rootDir.parentFile.resolve("DiscordSocialSdk-1.11.25943.zip")
+val localAar = rootDir.parentFile.resolve("discord_partner_sdk.aar")
+val discordAar: File? = when {
+    sdkZip.isFile -> ZipFile(sdkZip).use { zip ->
+        val entry = zip.entries().asSequence().singleOrNull {
+            !it.isDirectory && (it.name == "lib/release/discord_partner_sdk.aar" ||
+                it.name.endsWith("/lib/release/discord_partner_sdk.aar")) && !it.name.startsWith("__MACOSX/")
+        } ?: error("Discord Social SDK: в архиве не найден lib/release/discord_partner_sdk.aar")
+        val dir = rootDir.resolve(".gradle/music-island/${entry.crc}")
+        val target = dir.resolve("discord_partner_sdk.aar")
+        if (!target.isFile || target.length() != entry.size) {
+            dir.mkdirs()
+            val temp = File.createTempFile("discord-", ".tmp", dir)
+            try {
+                zip.getInputStream(entry).use { input -> temp.outputStream().use { input.copyTo(it) } }
+                check(temp.length() == entry.size) { "Не удалось извлечь Discord Social SDK" }
+                temp.copyTo(target, overwrite = true)
+            } finally { temp.delete() }
+        }
+        target
+    }
+    localAar.isFile -> localAar
+    else -> null
+}
+val withDiscord = discordAar != null
+if (providers.gradleProperty("requireDiscordSdk").orNull == "true" && !withDiscord)
+    error("Положите DiscordSocialSdk-1.11.25943.zip в корень проекта рядом с package.json")
+val discordAbis = discordAar?.let { aar ->
+    ZipFile(aar).use { zip ->
+        val names = zip.entries().asSequence().map { it.name }.toList()
+        check(names.contains("prefab/prefab.json")) { "Discord AAR: нет Prefab, проверьте версию SDK" }
+        val libs = Regex("""(?:^|/)(?:jni/|libs/android\.)(arm64-v8a|armeabi-v7a|x86_64|x86)/libdiscord_partner_sdk\.so$""")
+        names.mapNotNull { libs.find(it)?.groupValues?.get(1) }.distinct().also {
+            check("arm64-v8a" in it) { "Discord AAR: нет библиотеки для arm64-v8a" }
+        }
+    }
+}.orEmpty()
+logger.lifecycle("Discord Rich Presence: " + if (withDiscord) "Android SDK, $discordAbis" else "Connect only")
+
 android {
+    buildFeatures {
+        buildConfig = true
+        prefab = withDiscord
+    }
+    if (withDiscord) {
+        // Compressed native libraries avoid the 4 KiB APK alignment of pre-8.5 AGP.
+        packaging { jniLibs.useLegacyPackaging = true }
+        ndkVersion = "27.2.12479018"
+        externalNativeBuild {
+            cmake {
+                path = file("src/discord/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
     namespace = "com.luviel.musicisland"
     compileSdk = 34
     defaultConfig {
         applicationId = "com.luviel.musicisland"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
+        versionCode = 12
         versionName = islandVersion
+        buildConfigField("boolean", "DISCORD_SDK", withDiscord.toString())
+        val discordId = packageJson["discordApplicationId"] as String
+        require(discordId.matches(Regex("[0-9]{15,19}")))
+        buildConfigField("long", "DISCORD_ID", "${discordId}L")
+        if (withDiscord) {
+            ndk { abiFilters.addAll(discordAbis) }
+            externalNativeBuild {
+                cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }
+            }
+        }
     }
     // При изолированной сборке используем имеющуюся локальную подпись для обновления.
     providers.gradleProperty("localDebugKey").orNull?.let { key ->
@@ -65,6 +133,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets["main"].java.srcDir(if (withDiscord) "src/discord/java" else "src/noDiscord/java")
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/web"))
 }
 
@@ -72,6 +141,7 @@ tasks.matching { it.name.matches(Regex("merge.*Assets")) || it.name.contains("li
     .configureEach { dependsOn(syncWeb) }
 
 dependencies {
+    if (discordAar != null) implementation(files(discordAar))
     implementation("androidx.webkit:webkit:1.10.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0@aar")
     implementation("com.google.zxing:core:3.5.3")

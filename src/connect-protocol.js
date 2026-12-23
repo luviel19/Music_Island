@@ -27,7 +27,31 @@ const IslandProtocol=(()=>{
       queue:array(s.queue,19).filter(Boolean).map(track),style:style(s.style),
       art:typeof s.art==='string'&&s.art.length<=15500&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(s.art)?s.art:''};
   }
+  // Only public catalogue links and artwork. Do not copy stream URLs, cookies,
+  // local media IDs (which may contain package names), data URIs or file paths.
+  function presence(data){
+    if(data===null)return null;
+    const source=data?.source;
+    if(!['ym','yt','sc','sp','media'].includes(source))throw Error('source');
+    const label=v=>Array.from(text(v,256).replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim()).slice(0,100).join('');
+    const title=label(data.title), artists=label(data.artists);
+    if(!title)throw Error('title');
+    const durationMs=Math.round(num(data.durationMs));
+    const currentMs=durationMs?Math.round(num(data.currentMs,durationMs)):0;
+    let url='',cover='';
+    const id=text(data.id,128);
+    if(source==='ym'&&/^\d{1,20}$/.test(id))url='https://music.yandex.ru/track/'+id;
+    if(source==='yt'&&/^[\w-]{11}$/.test(id))url='https://www.youtube.com/watch?v='+id;
+    if(source==='sp'&&/^[A-Za-z0-9]{22}$/.test(id))url='https://open.spotify.com/track/'+id;
+    const link=text(data.url,512);
+    if(source==='sc'&&/^https:\/\/soundcloud\.com\/[\w-]+\/[\w-]+\/?$/.test(link))url=link;
+    const image=text(data.cover,512);
+    if(typeof data.cover==='string'&&data.cover.length<=512&&
+       /^https:\/\/(?:avatars\.yandex\.(?:net|ru)|i(?:[1-4])?\.sndcdn\.com|i\.scdn\.co|i\.ytimg\.com|img\.youtube\.com|lh3\.googleusercontent\.com)\/[a-zA-Z0-9_.\/-]+$/.test(image)&&!image.includes('..'))cover=image;
+    return {source,id:url&&source!=='sc'?id:'',title,artists,durationMs,currentMs,cover,url};
+  }
   function command({action,data}){
+    if(action==='presence')return {action,data:presence(data)};
     if(['toggle','prev','next','like'].includes(action))return {action};
     if(['seek','volume'].includes(action)&&Number.isFinite(data))return {action,data:num(data,action==='seek'?86400000:1)};
     if(action==='pause'||action==='insert')return {action,data:shareable(data)};
@@ -35,6 +59,6 @@ const IslandProtocol=(()=>{
     if(action==='transfer')return {action,data:{track:shareable(data.track),currentMs:num(data.currentMs),queue:array(data.queue,19).map(shareable)}};
     throw Error('unsupported');
   }
-  return {state,command};
+  return {state,command,presence};
 })();
 if(typeof module!=='undefined')module.exports=IslandProtocol;

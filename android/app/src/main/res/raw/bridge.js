@@ -45,6 +45,11 @@
       (document.head || d).appendChild(st);
     }
   }
+  window.__safeArea = function (top, bottom) {
+    var root = document.documentElement.style;
+    root.setProperty('--safe-top', top + 'px');
+    root.setProperty('--safe-bottom', bottom + 'px');
+  };
   window.__zoom = function (z) { zoomK = z || 1; fit(); };
   document.addEventListener('DOMContentLoaded', fit);
   fit();

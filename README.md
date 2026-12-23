@@ -127,6 +127,14 @@ Spotify is connected **through the official web player** `open.spotify.com` embe
 | **Spotify** | Choose “Spotify”, press “Connect account” and sign in on the Spotify page |
 | **YouTube, system player** | No sign-in |
 
+### Discord Rich Presence
+
+Turn on music sharing under **Player → Discord**. While playing, Music Island sends the title and artist to Discord, plus timing, a public track link and artwork URL when available. Pausing clears the activity.
+
+On Android, use the local Discord app or a paired PC. Turn sharing off to change the destination. For a paired PC, opt in on both devices. Local PC playback takes priority. Update both apps for Wi-Fi and the Connect server for internet forwarding.
+
+For direct Android builds, put your own `DiscordSocialSdk-1.11.25943.zip` beside `package.json` and run `gradlew.bat -PrequireDiscordSdk=true :app:assembleRelease` from `android` with NDK 27.2.12479018 and CMake 3.22.1. Builds without the archive and flag support forwarding via PC. Keep the SDK and the extracted AAR out of Git.
+
 ### VPN or proxy for SoundCloud and YouTube
 
 If a service is blocked in your country, open **VPN/proxy** in the tray menu and paste a link from the clipboard: a VPN subscription link (hysteria2 servers are tried in turn), a `hysteria2://…` link, or `socks5://host:port` / `http://host:port`. Only **SoundCloud and YouTube** (with their sign-in and captchas) go through it; other services connect directly. The link is stored encrypted and VPN is toggled with one checkbox in the tray.

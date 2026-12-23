@@ -13,12 +13,14 @@ function singPanel(node,seek) {
     if(!row)return;
     view.scrollTo({top:row.offsetTop-(view.clientHeight-row.offsetHeight)*.43,behavior:smooth&&motion?'smooth':'instant'});
   }
-  let timer;
-  function reflow(){
-    clearTimeout(timer);
-    timer=setTimeout(()=>{if(following&&node.isConnected&&rows.length&&view.clientHeight)center(false)},400);
+  let frame;
+  function reflow(smooth=false){
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(()=>{
+      if(following&&node.isConnected&&rows.length&&view.clientHeight)center(smooth);
+    });
   }
-  function resume(){following=true;home.hidden=true;signature='';if(latest)update(...latest)}
+  function resume(){following=true;home.hidden=true;if(latest)update(...latest);reflow()}
   function hold(){if(latest?.[0]?.synced){following=false;home.hidden=false}}
   view.addEventListener('touchmove',hold,{passive:true});
   view.addEventListener('wheel',hold,{passive:true});
@@ -60,17 +62,20 @@ function singPanel(node,seek) {
           const span=document.createElement('span');span.textContent=w.text+' ';return span;
         }));
       }
-      center(!fresh);
+      reflow(!fresh);
     }
     if(valid){
       let n=-1;while(n+1<list.length&&list[n+1].t<=pos)n++;
       if(n!==word){
         word=n;
-        for(let i=0;i<active.children.length;i++)active.children[i].className=i===n?'current-word':i<n?'sung':'';
+        for(let i=0;i<active.children.length;i++){
+          const next=i===n?'current-word':i<n?'sung':'';
+          if(active.children[i].className!==next)active.children[i].className=next;
+        }
       }
     }
   }
   return {update,resume,reflow,larger(){
-    size=(size+1)%3;localStorage.setItem('island:lyric-size',size);resize();center(false);
+    size=(size+1)%3;localStorage.setItem('island:lyric-size',size);resize();reflow();
   }};
 }

@@ -5,3 +5,9 @@ dist
 bin/
 builtin-proxy.json
 .claude/
+
+# Local Discord Social SDK distributions and native build intermediates
+/DiscordSocialSdk*.zip
+/discord_partner_sdk.aar
+/discord_social_sdk/
+**/.cxx/

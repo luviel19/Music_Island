@@ -51,8 +51,18 @@ input.digits::placeholder{font-size:14px;letter-spacing:0}
 .stage-options .selected{color:#171622;background:#f4f0ff}
 .stage-options label{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .stage-options svg{width:17px;height:17px}
-.l-stage .stage-head{letter-spacing:.35px;font-size:14px;gap:7px}
-.stage-head b{flex:1;text-align:center}
+/* Резервируем с обеих сторон одинаковое место и при скрытой кнопке размера. */
+.l-stage .stage-head{
+  --key:38px;display:grid;grid-template-columns:repeat(2,var(--key)) minmax(0,1fr) repeat(2,var(--key));
+  letter-spacing:.35px;font-size:14px;gap:7px;flex:none
+}
+.stage-head b{grid-column:3;text-align:center;line-height:1.2;text-wrap:balance}
+.stage-head .sing-size{grid-column:4}
+.stage-head button:last-child{grid-column:5}
+.mobile .l-stage .stage-head{--key:48px}
+html:not(.mobile) #island:not(.locked) .l-stage{cursor:grab}
+html:not(.mobile) #island.dragging .l-stage{cursor:grabbing}
+.l-stage :is(.stage-controls,.stage-options,.stage-seek,.sing-box){cursor:default}
 .stage-message{position:absolute;bottom:10%;max-width:90%;padding:12px 19px;background:#f4efff;color:#272433;border-radius:17px;pointer-events:none}
 .l-stage .record{flex:1 1 auto;min-height:0;max-height:42%;max-width:92%;height:auto;align-self:center}
 .l-stage .record img{display:block;position:absolute;inset:0}
@@ -71,12 +81,55 @@ input.digits::placeholder{font-size:14px;letter-spacing:0}
 .mobile .l-stage .stage-controls button:nth-child(2){scale:-1 1}
 .mobile .l-stage .stage-controls button:nth-child(3){width:74px;height:74px}
 .mobile .stage-options button{min-height:45px;font-size:15px}
-.mobile .l-stage{padding:clamp(18px,5vh,58px) 25px clamp(25px,6.6vh,86px)}
+.mobile .l-stage{
+  padding:max(var(--safe-top,0px) + 10px,clamp(18px,5vh,58px)) 25px max(var(--safe-bottom,0px) + 12px,clamp(22px,6vh,82px))
+}
+.mobile.full-island{background:#090a10}
+.mobile.full-island #stage{top:0;transition:none}
+.mobile.full-island #island{
+  width:calc(100vw / var(--mi-z,1));height:calc(100vh / var(--mi-z,1));
+  border-radius:0;box-shadow:none;transform:none;transition:none
+}
+.mobile.full-island #island::after,.mobile.full-island #island[data-skin=neon] .ambience{display:none}
+.mobile.full-island .l-stage{height:100%;max-width:100%}
+.mobile .l-stage .stage-meta,.mobile .l-stage .stage-controls,.mobile .stage-options,.mobile .stage-seek{flex:none}
+.mobile .l-stage .stage-lyric{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.mobile .is-singing .stage-lyric{display:none}
+.sing-scroll :is(button,p){overflow-wrap:anywhere}
+@media (orientation:landscape){
+  .mobile.full-island .l-stage{gap:4px;padding-block:max(var(--safe-top,0px) + 3px,8px) max(var(--safe-bottom,0px) + 3px,8px)}
+  .mobile.full-island .l-stage .record{max-height:28%}
+  .mobile.full-island .l-stage .stage-lyric{-webkit-line-clamp:1;font-size:16px}
+  .mobile.full-island .stage-meta b{font-size:18px}
+  .mobile.full-island .l-stage .stage-controls button:nth-child(3){width:57px;height:57px}
+}
 .mobile .l-stage .stage-seek input{height:35px}
 .mobile .stage-head button{width:48px;height:48px}
 .mobile .l-stage .stage-lyric{font-size:21px}
 .mobile .l-stage .stage-controls{gap:18px}
 .mobile .l-stage .stage-controls svg{width:29px;height:29px}
+@media (min-aspect-ratio: 8/5){
+  .mobile.full-island .l-stage{
+    display:grid;width:min(100%,970px);padding-inline:48px;column-gap:35px;row-gap:8px;
+    grid-template-columns:minmax(0,1fr) minmax(352px,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,1fr);
+    grid-template-areas:"head head" "art name" "art line" "art seek" "art buttons" "art options";
+    justify-items:center;background:none
+  }
+  .mobile.full-island #island[data-state=stage] .artwork:after{
+    content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0c0b1822,#02030b99)
+  }
+  .mobile.full-island .stage-head{grid-area:head}
+  .mobile.full-island .l-stage .record{grid-area:art;width:min(94%,265px);max-height:100%}
+  .mobile.full-island .l-stage .record canvas{width:125%;left:-12.5%}
+  .mobile.full-island .sing-box{grid-area:art;height:100%}
+  .mobile.full-island .stage-meta{grid-area:name;align-self:end}
+  .mobile.full-island .stage-meta b{font-size:23px}
+  .mobile.full-island .stage-lyric{grid-area:line}
+  .mobile.full-island .stage-seek{grid-area:seek}
+  .mobile.full-island .l-stage .stage-controls{grid-area:buttons;gap:14px}
+  .mobile.full-island .stage-options{grid-area:options;align-self:start}
+}
 .sing-box{width:100%;flex:1;min-height:0;position:relative}
 .sing-scroll{height:100%;position:relative;touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;mask-image:linear-gradient(transparent,#000 10% 88%,transparent)}
 .sing-scroll:before,.sing-scroll:after{content:'';display:block;height:40%}
@@ -84,7 +137,6 @@ input.digits::placeholder{font-size:14px;letter-spacing:0}
 .sing-scroll button.current{color:#fff}.sing-scroll button:disabled{color:#fff9}
 @media(hover:hover){.sing-scroll button:not(:disabled):hover{color:#fff}}
 .mobile .sing-scroll button{padding:12px 6px}
-.mobile .sing-scroll button.current{font-weight:750}
 .mobile .sing-scroll .current-word{background:rgba(var(--accent),.18);border-radius:8px;box-shadow:0 0 0 3px rgba(var(--accent),.18)}
 .sing-scroll .sung{color:#fffc}.sing-scroll .current-word{color:var(--ink);text-shadow:0 1px 9px #0009}
 .sing-home{position:absolute;bottom:8px;right:8px;padding:11px 16px;border-radius:25px;background:#f1edff;color:#15132c;font-size:14px;font-weight:600}
@@ -92,7 +144,12 @@ input.digits::placeholder{font-size:14px;letter-spacing:0}
 .is-singing .stage-meta small{font-size:13px}
 .mobile .is-singing .stage-meta b{font-size:21px}
 .sleeping #island *,.mobile #island:not(.playing) .record img{animation-play-state:paused!important}
+.mobile #island{will-change:auto;transition:width .28s var(--ease-out),height .28s var(--ease-out),border-radius .25s var(--ease-out)}
 .mobile #island .layer{filter:none;transition:opacity .16s,transform .24s var(--ease-out)}
+.mobile #island[data-state=stage] .l-stage,.mobile #island[data-state=studio] .l-studio{transition:opacity .18s,transform .23s var(--ease-out)}
+.mobile #island.stage-stack .l-studio,.mobile #island.stage-stack .l-queue{transition:opacity .18s}
+.mobile #island:is([data-state=studio],[data-state=stage],.stage-stack) .l-expanded{visibility:hidden}
+.mobile #island:is([data-state=studio],[data-state=stage],.stage-stack) .l-expanded *{animation-play-state:paused}
 .mobile #island .artwork img{filter:blur(5px) saturate(1.17)}
 .mobile #island:not([data-state=stage]) .record img{animation:none}
 .mobile #island:not(.playing) .ambience{animation-play-state:paused}

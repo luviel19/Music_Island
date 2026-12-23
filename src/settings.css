@@ -25,7 +25,7 @@
   padding:12px var(--pad) 10px;
   gap:12px;
 }
-.studio-bar b {flex:1;font-size:21px;letter-spacing:-.65px;font-weight:650}
+.studio-bar b {flex:1;text-align:center;font-size:21px;letter-spacing:-.65px;font-weight:650}
 .studio-bar .ib {
   width:34px;height:34px;display:grid;place-items:center;border-radius:50%;
   color:#e7e6f4;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff0a;
@@ -51,7 +51,7 @@
 #studio button:not(.opt,.history-item) {transition:background-color .17s,color .17s,transform .15s,box-shadow .2s}
 #studio button:not(.opt,.history-item):active {transform:scale(.966)}
 .pane {
-  flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
   padding:3px var(--pad) 22px;scroll-padding-bottom:16px;scrollbar-width:none;
 }
 .pane::-webkit-scrollbar {display:none}
@@ -301,8 +301,33 @@
 .mobile #studio[data-page=stats] .pane>.flex {flex-wrap:nowrap}
 .mobile #studio[data-page=stats] .flex .pill {padding-inline:7px}
 .mobile #studio .action-row {padding-inline:14px}
+#studio .action-row + .action-row{margin-top:8px}
+.mobile.full-island #island.stage-stack[data-state=studio] #studio{max-height:calc(100% - 2 * max(var(--safe-top,0px),var(--safe-bottom,0px)) - 14px)}
 .mobile #island.stage-stack[data-state=studio] #studio {
-  height:min(90%,800px);top:50%;border-radius:28px;transform:translate(-50%,-50%);
+  height:min(90%,800px);top:50%;overflow:hidden;border-radius:28px;transform:translate(-50%,-50%);
 }
 .still #studio * {transition:none!important;animation:none!important}
 
+
+/* Управление видимостью треков в профиле Discord */
+#studio .discord-card{
+  margin-top:18px;padding:14px 15px 13px;border-radius:20px;
+  background:linear-gradient(130deg,#2c2d48,#202133 68%);border:1px solid #bcbcff22
+}
+#studio .discord-intro{display:flex;align-items:center;gap:11px;margin-bottom:7px}
+#studio .discord-mark{
+  background:linear-gradient(145deg,#a69aff,#6254c7);
+  display:grid;place-items:center;width:40px;height:40px;border-radius:13px;
+  box-shadow:inset 0 1px #fff3
+}
+#studio .discord-mark svg{width:29px;height:29px}
+#studio .discord-intro b{font-size:17px;font-weight:650;letter-spacing:-.3px}
+#studio .discord-intro small{display:block;color:#cecbf2}
+#studio .discord-card .opt{width:100%;border:0;gap:12px}
+#studio .discord-card .muted{margin:0 0 12px;line-height:1.4}
+#studio .discord-state{display:flex;gap:8px;align-items:center;font-size:.92em;color:#d4d3e2}
+#studio .discord-state::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:#a49ec9}
+#studio .discord-state:is([data-state=pc],[data-state=direct],[data-state=phone],[data-state=idle])::before{background:#75e8c1}
+#studio .discord-state:is([data-state=waiting],[data-state=offline],[data-state=upgrade],[data-state=error])::before{background:#ffc588}
+#studio .discord-pair[hidden]{display:none}
+#studio .discord-pair{margin:10px 0 0;color:#ddd9ff;min-height:44px;background:#ffffff0e;border-radius:13px;width:100%;font-weight:550}

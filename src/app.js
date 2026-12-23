@@ -57,6 +57,7 @@ const host = {
     setWaveFor(track);
     renderTrack(); renderDetails();
     lfmFeed();
+    window.LinkUI?.discordChanged();
   },
   setPlaying(b) {
     if (b === T.playing) return;
@@ -65,6 +66,7 @@ const host = {
     window.MI?.record();
     if (!b) { showNext(null); bassPulse(null); }
     lfmFeed();
+    window.LinkUI?.discordChanged();
   },
   setPlaybackStatus(status) {
     T.playbackStatus = status;
@@ -107,6 +109,7 @@ function applyAppearance() {
   motion = S.settings.motion !== false && !reducedMotion.matches;
   document.documentElement.classList.toggle('still', !motion);
   island.dataset.backdrop = S.settings.backdrop || 'cover';
+  island.classList.toggle('locked', !!S.settings.lockPosition);
   if (!motion) {
     dragMotion.reset();
     snapAnimation?.cancel();
@@ -174,7 +177,10 @@ document.addEventListener('mouseleave', () => setOver(false));
 // ───────────────────── перетаскивание острова ─────────────────────
 let pd = null, justDragged = false;
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || e.target.closest(controlSelector)) return;
+  if (e.button !== 0) return;
+  if (!window.Android && e.target.closest('.l-stage')) {
+    if (e.target.closest('button,input,label,.stage-seek,.sing-box,.stage-controls,.stage-options')) return;
+  } else if (e.target.closest(controlSelector)) return;
   clearTimeout(clickTimer);
   clearTimeout(openT);
   if (S.settings.lockPosition) return;
@@ -474,7 +480,7 @@ function waveAt(p, span = 0.02) { // средняя «энергия» вокр�
   return k ? contrast(sum / k, statsOf(d)) : 0.6;
 }
 function sizeCanvas(c) {
-  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  const dpr = Math.min(window.Android ? 2 : Infinity, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
   if (!w || !h) return null;
   const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
   if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
@@ -585,7 +591,7 @@ function drawEq(now) {
     grad.addColorStop(0, top); grad.addColorStop(1, bottom);
     g.globalAlpha = alpha;
     g.shadowColor = hsl(hue + 38 * k, sat, 0.6, T.playing ? 0.5 : 0.0);
-    g.shadowBlur = T.playing ? 4 : 0;
+    g.shadowBlur = T.playing && !window.Android ? 4 : 0;
     g.fillStyle = grad;
     rr(g, x, y, bw, bh, bw / 2);
   }
@@ -651,9 +657,33 @@ function drawBg(now) {
 
 // на паузе перерисовываем только то, что изменилось (иначе процессор зря крутит анимацию)
 let lastSig = '';
-setInterval(() => {
-  if(window.Android && (document.hidden||window.miIdle))return;
-  const st = island.dataset.state, now = performance.now();
+// В WebView все визуальные слои обновляются в одном кадре. Таймеры воспроизведения независимы.
+const visualTasks = [];
+let visualFrame = 0, lastVisual = -Infinity;
+function syncVisuals() {
+  if (!window.Android) return;
+  if (document.hidden || window.miIdle) {
+    cancelAnimationFrame(visualFrame);
+    visualFrame = 0;
+    lastVisual = -Infinity;
+  } else if (!visualFrame) visualFrame = requestAnimationFrame(paintVisuals);
+}
+function paintVisuals(now) {
+  visualFrame = 0;
+  if (document.hidden || window.miIdle) return;
+  syncVisuals();
+  if (now - lastVisual < 32) return;
+  lastVisual = now;
+  for (const paint of visualTasks) paint(now);
+}
+function onVisualFrame(paint, desktopInterval) {
+  if (!window.Android) { setInterval(() => paint(performance.now()), desktopInterval); return; }
+  visualTasks.push(paint);
+  syncVisuals();
+}
+document.addEventListener('visibilitychange', syncVisuals);
+onVisualFrame(now => {
+  const st = island.dataset.state;
   if (st !== 'compact' && st !== 'expanded' && st !== 'karaoke') { bassPulse(null); return; }
   const peek = st === 'karaoke' && island.classList.contains('peek');
   const compact = st === 'compact' || (st === 'karaoke' && !peek);
@@ -670,7 +700,7 @@ setInterval(() => {
   if (compact) drawEq(now);
   if (wantsGrid) drawBg(now);
   if (st === 'expanded' || peek) drawWave(now);
-}, window.Android?50:33);
+}, 33);
 
 let modesFor = null;
 function renderControls() {

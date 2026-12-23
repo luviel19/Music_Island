@@ -1,57 +1,10 @@
 'use strict';
 const {app,screen,BrowserWindow,clipboard,nativeImage,Menu,globalShortcut}=require('electron');
 const {safeStorage}=require('electron'),fs=require('node:fs');
-const net=require('node:net'),path=require('node:path');
-function presence(){
-  let socket,id='',last,ready=false,updated=0,attempt=0,target=null;
-  function send(op,obj){
-    if(!socket?.writable)return;
-    const json=Buffer.from(JSON.stringify(obj)),h=Buffer.alloc(8);
-    h.writeUInt32LE(op);h.writeUInt32LE(json.length,4);socket.write(Buffer.concat([h,json]));
-  }
-  function publish(){
-    if(!ready||last===target)return;
-    last=target;
-    send(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:last?JSON.parse(last):null},nonce:require('node:crypto').randomUUID()});
-  }
-  function connect(){
-    if(!id||socket||Date.now()-updated<4000)return;
-    updated=Date.now();
-    const s=socket=net.createConnection('\\\\?\\pipe\\discord-ipc-'+attempt);
-    let bytes=Buffer.alloc(0);
-    s.once('connect',()=>send(0,{v:1,client_id:id}));
-    s.on('data',buf=>{
-      bytes=Buffer.concat([bytes,buf]);
-      while(bytes.length>=8){
-        const op=bytes.readUInt32LE(),n=bytes.readUInt32LE(4);
-        if(n>1048576){s.destroy();return}
-        if(bytes.length<8+n)return;
-        try{
-          const frame=JSON.parse(bytes.subarray(8,8+n));bytes=bytes.subarray(8+n);
-          if(op===3)send(4,frame);
-          if(frame.evt==='READY'){ready=true;publish()}
-          if(op===2||frame.evt==='ERROR')s.destroy();
-        }catch{s.destroy();return}
-      }
-    });
-    s.on('error',()=>s.destroy());s.on('close',()=>{if(s===socket){attempt=ready?0:(attempt+1)%10;socket=null;ready=false;last=undefined}});
-  }
-  return {
-    set(next){
-      if(id===next)return;
-      target=null;publish();socket?.end();socket=null;ready=false;last=undefined;updated=attempt=0;
-      id=/^\d{15,22}$/.test(next)?next:'';connect();
-    },
-    tick(s){
-      if(!id)return;
-      const title=String(s.track?.title||'').slice(0,120),artist=String(s.track?.artists||'').slice(0,120);
-      target=s.playing&&title?JSON.stringify({type:2,details:title.length>1?title:title+' ♪',state:artist.length>1?artist:'Music Island'}):null;
-      connect();publish();
-    },online:()=>ready
-  };
-}
+const path=require('node:path');
+const {createDiscord}=require('./discord');
 module.exports=function({handle,on,send,watch}){
-  let wall,keys={};const discord=presence(),pending=new Map();
+  let wall,keys={};const discord=createDiscord({changed:status=>send('studio:discord',status)}),pending=new Map();
   const link=require('./connect').create(path.join(app.isPackaged?process.resourcesPath:path.resolve(__dirname,'..'),'bin','AudioWatch.exe'),
     act=>new Promise(resolve=>{
       const id=require('node:crypto').randomUUID();
@@ -60,7 +13,9 @@ module.exports=function({handle,on,send,watch}){
       send('studio:remote',id,act);
     }));
   on('studio:reply',(_,id,result)=>pending.get(id)?.(result));
-  on('studio:state',(_,s)=>{link.update(s);discord.tick(s)});
+  on('studio:state',(_,s)=>link.update(s));
+  handle('studio:presence',(data,remote)=>discord.update(data,remote===true));
+  handle('studio:discordStatus',()=>discord.status());
   handle('studio:account',(action,value)=>{
     const file=path.join(app.getPath('userData'),'connect.bin');
     if(action==='clear'){fs.rmSync(file,{force:true});return true}
@@ -85,8 +40,8 @@ module.exports=function({handle,on,send,watch}){
     return link.status();
   });
   const commands=['next','prev','toggle','like','mini','queue','full','stats','volumeUp','volumeDown','sleep','history','look'];
-  handle('studio:config',({game,duck,output,id,hotkeys})=>{
-    watch(!!game,!!duck,!!output);discord.set(String(id||''));
+  handle('studio:config',({game,duck,output,discordEnabled,hotkeys})=>{
+    watch(!!game,!!duck,!!output);discord.set(discordEnabled===true);
     const next={};
     for(const [cmd,key] of Object.entries(hotkeys||{})){
       if(!commands.includes(cmd)||! /^(Control\+)?(Alt\+)?(Shift\+)?([0-9A-Z]|F([1-9]|1[0-2])|Space|Up|Down|Left|Right)$/.test(key)||!key.includes('+'))continue;
@@ -95,7 +50,7 @@ module.exports=function({handle,on,send,watch}){
       catch{if(keys[cmd])next[cmd]=keys[cmd]}
     }
     for(const [cmd,key] of Object.entries(keys))if(next[cmd]!==key)globalShortcut.unregister(key);
-    keys=next;return {keys,online:discord.online()};
+    keys=next;return {keys,discordStatus:discord.status()};
   });
   handle('studio:share',png=>{
     if(typeof png!=='string'||!png.startsWith('data:image/png;base64,')||png.length>6000000)throw Error('PNG');
@@ -116,5 +71,5 @@ module.exports=function({handle,on,send,watch}){
     Menu.buildFromTemplate(template).popup();
   });
   on('studio:mirror',(_,data)=>{if(wall&&!wall.isDestroyed())wall.webContents.send('frame',data)});
-  app.on('before-quit',()=>{link.stop();discord.set('');wall?.close()});
+  app.on('before-quit',()=>{link.stop();discord.set(false);wall?.close()});
 };

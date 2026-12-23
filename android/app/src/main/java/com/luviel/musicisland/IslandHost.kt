@@ -34,6 +34,7 @@ object IslandHost {
     private var scrobbleHook = false
 
     fun suspend(on: Boolean) { island?.suspend(on) }
+    fun screenshotPreview() { island?.screenshotPreview() }
     fun foreground(pkg:String){island?.foreground(pkg)}
     fun command(name: String) { island?.command(name) }
 

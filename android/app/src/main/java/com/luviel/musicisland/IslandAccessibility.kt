@@ -3,21 +3,26 @@ package com.luviel.musicisland
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 
-/**
- * Служба специальных возможностей нужна только для одного: окно типа ACCESSIBILITY_OVERLAY рисуется поверх строки
- * состояния и принимает касания, обычное окно «поверх приложений» этого не умеет. События экрана и содержимое
- * окон приложение не читает (в настройках службы это запрещено).
- */
+/** Для управления видимостью хватает метаданных системного окна, дерево интерфейса не запрашиваем. */
 class IslandAccessibility : AccessibilityService() {
     override fun onServiceConnected() {
         IslandHost.attach(this, true)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if(event?.eventType!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)return
-        val pkg=event.packageName?.toString()?:return
-        if(pkg!="com.android.systemui") IslandHost.foreground(pkg)
+        event ?: return
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg == "com.miui.screenshot" || pkg == "com.android.systemui") {
+            if (pkg == "com.miui.screenshot" || event.className?.contains("screenshot", true) == true ||
+                event.contentDescription?.let { label -> screenshotLabels.any { label.contains(it, true) } } == true) {
+                IslandHost.screenshotPreview()
+            }
+            return
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) IslandHost.foreground(pkg)
     }
+    private val screenshotLabels = listOf("screenshot", "снимок экрана", "скриншот", "截屏", "截图")
+
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {

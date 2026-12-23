@@ -44,6 +44,11 @@ window.LinkUI=(()=>{
    if(s.currentMs>0)await P.seek(s.currentMs);
  }
  async function execute({action,data}){
+   if(action==='presence'){
+     if(phone||!dcEnabled||ui.phase!=='paired')return 'off';
+     receivedPhone=!!data;
+     return host.raw('studio:presence',data,true);
+   }
    if(!P)throw Error('Источник не выбран');
    switch(action){
     case 'toggle':await P.toggle();break;
@@ -59,16 +64,157 @@ window.LinkUI=(()=>{
    }
  }
  if(!phone)bridge.on('studio:remote',async(id,act)=>{
-   try{await execute(act);bridge.send('studio:reply',id,'ok')}
+   try{const result=await execute(act);bridge.send('studio:reply',id,act.action==='presence'?result:'ok')}
    catch(e){bridge.send('studio:reply',id,String(e.message||'Ошибка').slice(0,120))}
  });
- async function desktop(){
+ // Only song metadata is sent to Discord. Connect transport needs both devices' consent.
+ let dcStatus='off',lastBadge,dirty=true,dcBusy=false,dcTime=0,dcRoute=phone?'pending':'pc',hadPeer=false;
+ let dcClock=MusicDiscord.timeline(),receivedPhone=false,hasDirect=false,changedWhileBusy=false;
+ const legacy=!phone&&/^\d{15,22}$/.test(config.id||'');
+ let dcEnabled=localStorage.getItem('island:discord')==='on'||
+   (legacy&&localStorage.getItem('island:discord')==null);
+ if(legacy&&dcEnabled)localStorage.setItem('island:discord','on');
+ delete config.id;
+ const badges={
+   off:'Видно только вам',waiting:'Откройте Discord на этом устройстве',
+   idle:'Готово · включите музыку',sending:'Обновляем статус…',
+   pc:'Discord показывает трек с ПК',phone:'Discord показывает трек с телефона',
+   direct:'Трек передан в Discord',error:'Discord не принял статус. Повторите попытку.',
+   setup:'Откройте приложение Music Island для запуска Discord',
+   unpaired:'Подключите телефон к ПК во вкладке «Пульт»',
+   offline:'Ждём подключённый компьютер',disabled:'Включите Discord в плеере на ПК',
+   busy:'Сейчас в профиле играет музыка с ПК',
+   upgrade:'Обновите Connect и плеер на ПК или подключитесь по Wi-Fi.',
+   unavailable:'Discord на телефоне недоступен'
+ };
+ function badge(value=dcStatus){
+   dcStatus=value;
+   const node=lastBadge;
+   if(!node?.isConnected)return;
+   const status=dcEnabled?value:'off';
+   node.dataset.state=status;
+   const message=badges[status]||badges.sending;
+   if(node.textContent!==message)node.textContent=message;
+ }
+ function currentPresence(){
+   if(!P||!T.playing||!T.track?.title?.trim()||T.authNeeded)return null;
+   return IslandProtocol.presence({...current(),durationMs:T.dur||T.track.durationMs,
+     currentMs:P.positionMs?.()??posNow(),cover:T.track.cover,url:T.track.url});
+ }
+ function refreshDiscord(){dirty=true;dcClock=MusicDiscord.timeline();void syncDiscord()}
+ async function syncDiscord(){
+   if(dcRoute==='pending'||!dcEnabled)return;
+   if(dcBusy){changedWhileBusy=true;return}
+   const viaPc=dcRoute==='connect';
+   if(viaPc&&(!ui.online||ui.phase!=='paired')){
+     dirty=true;badge(ui.phase==='paired'?'offline':'unpaired');return;
+   }
+   let track;
+   try{track=currentPresence()}catch{track=null}
+   const frame=dcClock(track,Date.now(),dirty);
+   if(!frame)return;
+   dirty=false;dcBusy=true;
+   try{
+     if(viaPc){
+       if(!frame.track&&!hadPeer){badge('idle');return}
+       hadPeer=!!frame.track;
+       const reply=await link.run('presence',frame.track);
+       if(dcEnabled)badge(!frame.track?'idle':reply==='off'?'disabled':reply==='pc'?'busy':reply);
+     }else{
+       const state=await host.raw('studio:presence',frame.track);
+       if(dcEnabled)badge(state||'waiting');
+     }
+   }catch{
+     if(dcEnabled)badge(viaPc?'upgrade':'error');
+   }finally{
+     const rerun=changedWhileBusy||dirty;
+     dcBusy=changedWhileBusy=false;
+     if(!dcEnabled&&viaPc&&hadPeer)void clearPhone();
+     else if(rerun&&dcEnabled)void syncDiscord();
+   }
+ }
+ async function clearPhone(){
+   hadPeer=false;
+   if(ui.online)await link.run('presence',null).catch(()=>{});
+ }
+ async function enableDiscord(value){
+   const old=dcEnabled;
+   dcEnabled=value;
+   try{
+     if(!phone)await desktop(true);
+     if(!value&&phone){
+       if(dcRoute==='connect'){if(!dcBusy&&hadPeer)void clearPhone()}
+       else if(dcRoute==='direct')await host.raw('studio:presence',null);
+     }
+     if(phone)localStorage.setItem('island:discordRoute',dcRoute);
+     localStorage.setItem('island:discord',value?'on':'off');
+     badge(value?'sending':'off');
+     refreshDiscord();
+   }catch(e){dcEnabled=old;badge('error');throw e}
+ }
+ function scrollDiscord(){
+   const card=document.querySelector('#studio .discord-card');
+   if(card)card.parentElement.scrollTop=card.offsetTop-12;
+ }
+ function discordControls(body){
+   const card=el('section','discord-card');
+   const head=el('div','discord-intro');
+   const icon=el('div','discord-mark');
+   icon.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17v-3m5 8V9m5 16V6m5 15V10m5 8v-4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
+   const meta=el('div');
+   meta.append(el('b','', 'Discord'),el('small','',dcRoute==='connect'?'Через Music Island Connect':'Rich Presence'));
+   head.append(icon,meta);card.append(head);
+   const button=MI.ui.toggle(card,'Показывать музыку в Discord',dcEnabled,async value=>{
+     await enableDiscord(value);
+     if(method)method.hidden=dcEnabled;
+   });
+   let method;
+   button.disabled=dcRoute==='pending';
+   const description=dcRoute==='connect'
+     ?'Трек появится в профиле Discord на подключённом ПК. Включите эту настройку и на ПК.'
+     :phone?'Войдите в Discord на телефоне. Пока играет музыка, в профиле будут видны трек и исполнитель.'
+     :'Название, исполнитель и обложка видны в профиле во время воспроизведения. На паузе статус исчезает.';
+   card.append(el('p','muted',description));
+   lastBadge=el('div','discord-state');lastBadge.setAttribute('role','status');
+   card.append(lastBadge);body.append(card);badge();
+   if(dcRoute==='connect')card.append(btn('Открыть устройства',()=>MI.open('link'),'discord-pair'));
+   if(hasDirect){
+     method=btn(dcRoute==='direct'?'Использовать Discord на ПК':'Использовать Discord на телефоне',()=>{
+       if(dcEnabled||button.disabled)return;
+       dcRoute=dcRoute==='direct'?'connect':'direct';
+       localStorage.setItem('island:discordRoute',dcRoute);
+       localStorage.setItem('island:discord','off');
+       badge('off');MI.render(true);
+       scrollDiscord();
+     },'discord-pair');
+     method.hidden=dcEnabled;
+     card.append(method);
+   }
+ }
+ async function initDiscord(){
+   if(phone){
+     try{hasDirect=await host.raw('studio:discordAvailable')===true}catch{}
+     dcRoute=hasDirect&&localStorage.getItem('island:discordRoute')!=='connect'?'direct':'connect';
+     // Changing to the desktop account must always require an explicit choice.
+     if(dcEnabled&&localStorage.getItem('island:discordRoute')!==dcRoute){
+       dcEnabled=false;
+       localStorage.setItem('island:discord','off');
+     }
+     if(MI.tab==='player'&&island.dataset.state==='studio')MI.render(true);
+   }else{
+     bridge.on('studio:discord',badge);
+     await desktop();
+   }
+   refreshDiscord();
+ }
+ async function desktop(strict=false){
    if(phone)return;
    try{
-     const ret=await host.raw('studio:config',{...config,game:MI.options.game,duck:MI.options.duck,output:MI.options.output});
+     const ret=await host.raw('studio:config',{...config,discordEnabled:dcEnabled,game:MI.options.game,duck:MI.options.duck,output:MI.options.output});
      if(!ret)return;
+     if(ret.discordStatus)badge(ret.discordStatus);
      config.hotkeys=ret.keys;localStorage.setItem('island:desktop',JSON.stringify(config));return ret;
-   }catch(e){MI.notice(e.message)}
+   }catch(e){if(strict)throw e;MI.notice(e.message)}
  }
  function controls(body,actions){
    section(body,'Горячие клавиши');
@@ -94,14 +240,6 @@ window.LinkUI=(()=>{
    const hotkeys=row(action,key,btn('Задать',()=>save(key.value)),remove);
    hotkeys.classList.add('hotkeys');body.append(hotkeys);
    body.append(el('p','muted','Ctrl + колесо над островом меняет громкость. Приглушение срабатывает при активном микрофоне в приложениях связи и браузерах.'));
-   section(body,'Discord Rich Presence');
-   const id=field('Application ID из Discord',config.id||'');
-   body.append(row(id,btn('Сохранить',async()=>{
-     const value=id.value.trim();
-     if(value&&!/^\d{15,22}$/.test(value))throw Error('Нужен числовой Application ID');
-     config.id=value;await desktop();MI.notice(value?'Подключение к Discord…':'Статус отключён');
-   })));
-   body.append(el('p','muted','Укажите ID своего приложения Discord для показа трека и исполнителя в статусе. Оставьте поле пустым, чтобы отключить.'));
  }
  const here=phone?'Телефон':'Компьютер',there=phone?'Компьютер':'Телефон';
  const destination=phone?'на ПК':'на телефоне';
@@ -338,13 +476,23 @@ window.LinkUI=(()=>{
  entry.onclick=()=>MI.open('link');
  window.addEventListener('online',()=>link.resume(true));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)link.resume()});
- if(!phone)desktop();
+ void initDiscord();
  void link.init();
  function loop(){
    try{
      link.step();
      const now=Date.now();
-     if(!phone&&P&&(link.activeLan()||config.id)&&now>lastLegacy){
+     if(receivedPhone&&!ui.online){
+       receivedPhone=false;
+       void host.raw('studio:presence',null,true).catch(()=>{});
+     }
+     if(dcEnabled&&now>=dcTime){
+       dcTime=now+800;void syncDiscord();
+       if(dcRoute==='direct'&&lastBadge?.isConnected&&!dcBusy){
+         host.raw('studio:discordStatus').then(value=>{if(dcEnabled&&value)badge(value)}).catch(()=>{});
+       }
+     }
+     if(!phone&&P&&link.activeLan()&&now>lastLegacy){
        lastLegacy=now+(link.activeLan()&&link.observing()?650:3200);
        bridge.send('studio:state',snapshot());
      }
@@ -352,7 +500,7 @@ window.LinkUI=(()=>{
    }finally{setTimeout(loop,link.fast()?235:1150)}
  }
  loop();
- return {controls,desktop,resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
+ return {controls,discordControls,desktop,discordActive:()=>dcEnabled,discordChanged:()=>{if(dcEnabled)queueMicrotask(syncDiscord)},resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
    send:link.run,lyricMode:()=>link.observing()||(!phone&&link.activeLan()),
    pairEvent:async name=>{try{if(name==='lan'){await link.refresh();MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
    render(root){panel=root;version='';local=false;draw();link.step()}

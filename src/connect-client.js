@@ -151,7 +151,11 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
   }
   async function action(job,g){
     let result='ok';
-    try{await execute(IslandProtocol.command(job))}
+    try{
+      const cmd=IslandProtocol.command(job);
+      const response=await execute(cmd);
+      if(cmd.action==='presence')result=response;
+    }
     catch(e){result=e.message==='auth'?'Войдите в музыкальный сервис':'Плеер не смог выполнить команду'}
     if(g===generation){
       const reply={id:job.id,result};
@@ -299,6 +303,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     try{
       reply=await (ui.mode==='cloud'?api('run',body):phone?remote(action,body.data):raw('studio:peer',body));
     }catch(e){throw Error(errorMsg(e))}
+    if(action==='presence'&&['off','idle','pc','phone','waiting','sending','error'].includes(reply?.result))return reply.result;
     if(reply?.result!=='ok')throw Error(reply?.result||'Нет ответа от плеера');
   }
   return {ui,init,step,run,approve,invite,forget,scan,activeLan:()=>activeLan,

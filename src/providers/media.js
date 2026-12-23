@@ -7,7 +7,7 @@ Providers.register((() => {
   let artwork = '', image = '';
   async function poll(forced = false) {
     if (busy || !active) return;
-    if (window.Android && !forced && (window.miIdle || document.hidden) && !window.LinkUI?.lyricMode()) return;
+    if (window.Android && !forced && (window.miIdle || document.hidden) && !window.LinkUI?.lyricMode() && !window.LinkUI?.discordActive()) return;
     busy = true;
     try { apply(await (window.Android ? host.call('media:state', artwork) : host.call('media:state'))); } catch (e) { host.flash(e.message); } finally { busy = false; }
   }

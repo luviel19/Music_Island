@@ -12,7 +12,7 @@ window.MI = (() => {
   setInterval(record,1000); window.addEventListener('pagehide',()=>{record();library.save()});
   const skip=()=>library.skip();
   let tab='look', period=7, filter='', query='', timer=0, fade=1, duck=1, game=false, mirror=false, preview=null;
-  let suppress=0,volumeTimer,master=false,immersiveH=484,vizTime=0;
+  let suppress=0,volumeTimer,master=false,vizTime=0,reportTime=0;
   const $el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
   const btn=(title,fn,cls='pill')=>{const b=$el('button',cls,title);b.type='button';b.onclick=async e=>{try{await fn(e)}catch(err){notice(err.message)}};return b};
   const icon=id=>'<svg><use href="#i-'+id+'"/></svg>';
@@ -65,9 +65,11 @@ window.MI = (() => {
     if(!active) for(let j=0;j<28;j++) bands[j]=T.playing?.16+.52*Math.abs(Math.sin(j*.47+performance.now()/480)*Math.cos(j*.8+performance.now()/330)):.016;
   }
   const header={look:'Оформление',player:'Настройки плеера',stats:'Итоги',history:'История',link:'Устройства'};
+  let showDiscordFirst=false;
   function open(which='look') {
-    tab=Object.hasOwn(header,which)?which:'look';
-    setOpen(true); setSub('studio'); render();
+    showDiscordFirst=which==='discord';
+    tab=showDiscordFirst?'player':Object.hasOwn(header,which)?which:'look';
+    S.open=true;setSub('studio');render();
   }
   function state(st) {
     if(st!=='studio') {
@@ -78,11 +80,17 @@ window.MI = (() => {
     }
     const overlay=!!screen && (st==='studio'||st==='queue');
     island.classList.toggle('stage-stack',overlay);
+    if(phone){
+      const root=document.documentElement,fullMode=st==='stage'||overlay;
+      if(fullMode!==root.classList.contains('full-island')){
+        root.classList.toggle('full-island',fullMode);
+        bridge.send('mi:full',fullMode);
+      }
+    }
     full.inert=overlay;
     if(st!=='stage' && !overlay && full.childNodes.length) {
       screen=null;stageRemote=false;singing=false;
       full.replaceChildren();
-      if(phone) bridge.send('mi:full',false);
     }
     if(st!=='compact')island.classList.remove('vol-hud');
   }
@@ -153,7 +161,7 @@ window.MI = (() => {
     for(const [id,t] of Object.entries(pages)){
       const b=btn(t,e=>{
         if(tab===id){$('.pane',panel).scrollTo({top:0,behavior:motion?'smooth':'instant'});return}
-        tab=id;render();
+        showDiscordFirst=false;tab=id;render();
         if(e.detail===0)$('.sel',panel).focus({preventScroll:true});
       },id===tab?'sel':'');
       b.dataset.page=id;
@@ -258,6 +266,7 @@ window.MI = (() => {
   setInterval(clock,300);
   const actions={toggle:'Пауза',next:'Дальше',prev:'Назад',like:'Лайк',queue:'Очередь',mini:'Мини-караоке',full:'Большой плеер',stats:'Итоги',volumeUp:'Громче',volumeDown:'Тише',sleep:'Таймер 30 мин',history:'История',look:'Оформление'};
   function options(body) {
+    if(showDiscordFirst)window.LinkUI?.discordControls(body);
     if(!screen)body.append(actionButton(phone?'Полноэкранный плеер':'Открыть большой плеер',()=>immersive(),'expand'));
     const sleep=$el('div','sleep-panel');
     section(sleep,'Таймер сна','moon');
@@ -275,6 +284,7 @@ window.MI = (() => {
     if(phone){
       toggle(body,'Вибрация при управлении',pref.haptic,on=>{pref.haptic=on;apply();vibrate()});
       body.append(actionButton('Узнать песню рядом',()=>bridge.send('mi:recognize'),'mic'));
+      body.append(actionButton('Скрыть остров на 10 с для снимка',()=>bridge.send('mi:hideForShot'),'moon'));
       section(body,'Жесты');
       body.append($el('p','muted','Смахни обложку вбок для смены трека. Два касания ставят лайк, удержание открывает очередь.'));
     } else {
@@ -291,6 +301,7 @@ window.MI = (() => {
       body.append(actionButton('Выбрать экран для плеера',()=>host.raw('studio:screen'),'monitor'));
       window.LinkUI?.controls(body,actions);
     }
+    if(!showDiscordFirst)window.LinkUI?.discordControls(body);
     section(body,'Данные на этом устройстве');
     toggle(body,'История и статистика',pref.history,on=>{pref.history=on;apply();library.update(S.source,null,false,0)});
     const clear=actionButton('Очистить историю',()=>{if(!clear.dataset.armed){clear.textContent='Подтвердить очистку';clear.dataset.armed='1';return}library.clear();render(true);notice('История очищена')},'trash','pill danger');
@@ -400,9 +411,8 @@ window.MI = (() => {
     drawStage(true);
   }
   function immersive(opts={}){
-    const wasOpen=!!screen;
     stageRemote=opts.remote===true;
-    setOpen(true);setSub('stage');
+    S.open=true;setSub('stage');
     if(island.dataset.state!=='stage')return;
     full.innerHTML='<div class="stage-head"><button aria-label="Выйти из плеера">'+icon('back')+'</button><b></b><button aria-label="Размер текста" class="sing-size">Аа</button><button aria-label="Настройки">'+icon('settings')+'</button></div><div class="record"><img alt=""><canvas width="460" height="128"></canvas></div><div class="stage-meta"><b></b><small></small></div><button class="stage-lyric"></button><div class="sing-box"></div><div class="stage-seek"><input type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="stage-times"><span></span><span></span></div></div><div class="stage-controls"></div><div class="stage-options"></div><div class="stage-message" hidden></div>';
     const get=sel=>$(sel,full),tools=get('.stage-controls');
@@ -428,20 +438,20 @@ window.MI = (() => {
     screen.line.onclick=()=>showLyrics(true);
     seek.oninput=()=>{screen.pos.textContent=fmt(screen.duration*seek.value/1000000)};
     seek.onchange=()=>{if(screen.duration)perform('seek',screen.duration*seek.value/1000)};
-    if(phone&&!wasOpen)bridge.send('mi:full',true);
     showLyrics(opts.sing===true);
   }
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&screen&&!e.target.closest('input')){e.preventDefault();e.stopImmediatePropagation();back()}
   },true);
   function setSlider(input,value){
-    if(value!=null&&!input.matches(':active'))input.value=value;
+    if(value!=null&&input.valueAsNumber!==value&&!input.matches(':active'))input.value=value;
     const fill=(100*Number(input.value)/Number(input.max)).toFixed(2)+'%';
     if(input.style.getPropertyValue('--fill')!==fill)input.style.setProperty('--fill',fill);
   }
   island.addEventListener('input',e=>{
     if(e.target.matches('.deck input[type=range],.l-stage input[type=range]'))setSlider(e.target);
   });
+  function setDisabled(button,value){if(button.disabled!==value)button.disabled=value}
   function drawStage(change=false){
     if(!screen||S.sub!=='stage')return;
     const view=screen, r=stageRemote?LinkUI.peer():null, lost=stageRemote&&!r;
@@ -460,17 +470,17 @@ window.MI = (() => {
     if(singing)view.sing.update(lyricData,pos,id);
     else label(view.line,lyricData.words||'Показать текст песни');
     const ctl=view.transport,vol=stageRemote?r?.volume:P?.caps.volume===false?null:T.volume;
-    view.speaker.hidden=vol==null;
+    if(view.speaker.hidden!==(vol==null))view.speaker.hidden=vol==null;
     if(vol!=null)setSlider(view.volume,Math.round(vol*100));
-    ctl[0].disabled=stageRemote?!r?.canLike:!t||P?.caps.like===false;
+    setDisabled(ctl[0],stageRemote?!r?.canLike:!t||P?.caps.like===false);
     ctl[0].classList.toggle('favorite',!!(stageRemote?r?.liked:T.liked));
-    ctl[4].disabled=!stageRemote&&P?.caps.queue===false;
-    for(const i of [1,2,3])ctl[i].disabled=lost;
+    setDisabled(ctl[4],!stageRemote&&P?.caps.queue===false);
+    for(const i of [1,2,3])setDisabled(ctl[i],lost);
     if(change||view.playing!==playing){
       view.playing=playing;view.play.setAttribute('href',playing?'#i-pause':'#i-play');
       ctl[2].ariaLabel=playing?'Пауза':'Играть';
     }
-    view.seek.disabled=!duration||lost||(stageRemote&&!r?.canSeek);
+    setDisabled(view.seek,!duration||lost||(stageRemote&&!r?.canSeek));
     if(!view.seek.matches(':active')){
       setSlider(view.seek,Math.round(1000*pos/(duration||1)));label(view.pos,fmt(pos/1000));
     }
@@ -563,7 +573,7 @@ window.MI = (() => {
   function command(name,arg){
     if(name==='join'||name==='lan'){window.LinkUI?.pairEvent(name);return true}
     if(name==='network'){window.LinkUI?.resume(true);return true}
-    if(name==='drawing'){window.miIdle=arg==='off';document.documentElement.classList.toggle('sleeping',window.miIdle);if(!window.miIdle)window.LinkUI?.resume();return true}
+    if(name==='drawing'){window.miIdle=arg==='off';syncVisuals();document.documentElement.classList.toggle('sleeping',window.miIdle);if(!window.miIdle)window.LinkUI?.resume();return true}
     if(name==='studio'){open(arg);return true}
     if(name==='full'){immersive();return true}
     if(name==='volumeUp'||name==='volumeDown'){if(P.caps.volume!==false)setVol(T.volume+(name==='volumeUp'?.05:-.05));return true}
@@ -580,26 +590,29 @@ window.MI = (() => {
     }
     if(name==='output'){if(pref.output&&!$('#quickVolume').matches(':active'))volume(safe(+arg/100,0,1),true);return true}
     if(name==='mirror'){mirror=arg==='on';return true}
-    if(name==='height'&&phone&&+arg>=450){
-      immersiveH=+arg;island.style.setProperty('--screen-h',immersiveH+'px');if(screen){syncBox();if(singing)screen.sing.reflow()}return true;
-    }
     return false;
   }
+  window.addEventListener('resize',()=>{if(singing)screen?.sing.reflow()});
   $('#toStudio').onclick=()=>open();
-  setInterval(()=>{
-    if(!P||(phone&&(window.miIdle||document.hidden)))return;
-    const now=performance.now(),st=island.dataset.state;
-    const show=!!preview||st==='stage'||mirror||pref.theme==='particles'||(phone&&pref.ring);
+  onVisualFrame(now=>{
+    if(!P)return;
+    const st=island.dataset.state;
+    const ring=phone&&pref.ring&&!screen;
+    const effects=pref.theme==='particles'&&st!=='studio'&&motion;
+    const show=!!preview||st==='stage'||mirror||effects||ring;
     if(!show || (!T.playing&&!(stageRemote&&LinkUI.peer()?.playing)&&now-vizTime<300))return;
     vizTime=now;
-    if(preview||mirror||(st==='stage'&&!singing&&!stageRemote)||pref.theme==='particles'||pref.ring)sample();
+    const report=!phone||now-reportTime>=94;
+    if(preview||(st==='stage'&&!singing&&!stageRemote)||effects||((ring||mirror)&&report))sample();
     if(preview)preview.sync(motion?now:0,bands);
     if(st==='stage')drawStage(false);
+    if(effects)ambient(now);
+    if(!report)return;
+    reportTime=now;
     if(mirror)bridge.send('studio:mirror',{title:T.track?.title,artist:T.track?.artists,cover:T.track?.cover,words:Lyrics.current(),
       bands:Array.from(bands),color:ACC,mode:pref.viz,playing:T.playing,position:posNow(),duration:T.dur});
-    ambient(now);
-    if(phone&&pref.ring)bridge.send('mi:beat',String(ACC),bands[1]*.5+bands[2]*.5);
-  },phone?95:65);
+    if(ring)bridge.send('mi:beat',String(ACC),bands[1]*.5+bands[2]*.5);
+  },65);
   return {state,open,back,syncSettings,remoteStage:()=>stageRemote&&S.sub==='stage',render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
     pinned:()=>S.open&&(!!screen||S.sub==='studio'),moved:()=>Date.now()<dragEnd,consumeClick:e=>phone&&Date.now()<suppress&&!!zone(e),
     needsLyrics:()=>mirror||S.sub==='stage'||window.LinkUI?.lyricMode(),prefs,setPrefs,

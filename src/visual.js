@@ -34,14 +34,13 @@
     // Второй экземпляр текста рисуется псевдоэлементом (.mq::after), поэтому textContent не меняется: его читают уведомление и Last.fm
     var items = {}, GAP = '\u2003\u2003\u2022\u2003\u2003';
     ['cTitle', 'title', 'artist'].forEach(function (id) { items[id] = { text: null, on: false, until: 0, last: 0, period: 0 }; });
-    setInterval(function () {
-      var now = performance.now();
+    onVisualFrame(function (now) {
       Object.keys(items).forEach(function (id) {
         if (window.Android && (document.hidden || window.miIdle || (id==='cTitle' ? isl.dataset.state!=='compact' : isl.dataset.state!=='expanded'))) return;
         var el = document.getElementById(id), s = items[id];
         if (!el || !el.offsetParent) return;
         if (id === 'cTitle' && isl.dataset.state === 'compact' && isl.classList.contains('mini-line')) {
-          el.classList.remove('mq'); el.scrollLeft = 0; return;
+          if (s.on) { s.on = false; el.classList.remove('mq'); el.style.textOverflow = ''; el.scrollLeft = 0; } return;
         }
         if (document.documentElement.classList.contains('still')) {
           if (s.on) { s.on = false; el.classList.remove('mq'); el.style.textOverflow = ''; el.scrollLeft = 0; }
@@ -55,11 +54,12 @@
           if (el.scrollWidth - el.clientWidth <= 2) return;
           var textW = el.scrollWidth;
           el.dataset.mq = GAP + s.text; el.classList.add('mq'); el.style.textOverflow = 'clip';
-          s.period = el.scrollWidth - textW; s.on = true; s.last = now;
+          s.period = el.scrollWidth - textW; s.offset = 0; s.on = true; s.last = now;
         }
         if (now < s.until) { s.last = now; return; }
-        el.scrollLeft += (now - s.last) * 0.035; s.last = now; // 35 пикселей в секунду
-        if (s.period > 0 && el.scrollLeft >= s.period) el.scrollLeft -= s.period;
+        s.offset += Math.min(60, now - s.last) * 0.035; s.last = now;
+        if (s.period > 0) s.offset %= s.period;
+        el.scrollLeft = s.offset;
       });
     }, 40);
   });

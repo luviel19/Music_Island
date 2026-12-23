@@ -45,6 +45,23 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
     private var topDp = Prefs.top(ctx).toFloat() // где стоит остров: отступ сверху и сдвиг от центра, dp (их двигает палец и настройки)
     private var offXdp = Prefs.x(ctx).toFloat()
     private var suspended = false
+    private var previewActive = false
+    private val blocked get() = suspended || previewActive
+    private val restorePreview = Runnable {
+        previewActive = false
+        if (attached) applyVisibility()
+    }
+
+    // Не выгружаем WebView. Повторный снимок продлевает паузу, не меняя позицию или состояние плеера.
+    fun screenshotPreview() {
+        if (!attached) return
+        handler.removeCallbacks(restorePreview)
+        if (!previewActive) {
+            previewActive = true
+            applyVisibility()
+        }
+        handler.postDelayed(restorePreview, 10_000L)
+    }
     private var fullscreen = false // под островом полноэкранное приложение
     private var hiddenNow = false
 
@@ -79,7 +96,19 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
 
     // Окно с интерфейсом всегда одного размера и касаний не принимает: изменение размера окна система Xiaomi анимирует,
     // и остров дёргался в угол. Размер острова меняет только прозрачное окно-«ловец» касаний, оно передаёт их странице.
-    private val root = FrameLayout(ctx)
+    private val root = object : FrameLayout(ctx) {
+        override fun onConfigurationChanged(config: android.content.res.Configuration) {
+            super.onConfigurationChanged(config)
+            post {
+                if (attached) {
+                    if (fullPlayer) fullSize()
+                    applyZoom()
+                    resize()
+                    applyVisibility()
+                }
+            }
+        }
+    }
 
     private val touch = object : View(ctx) {
         override fun onTouchEvent(ev: MotionEvent): Boolean {
@@ -108,6 +137,16 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         title = "MusicIslandTouch"
+    }
+
+    private val regularInsets = if (Build.VERSION.SDK_INT >= 30) lp.fitInsetsTypes else 0
+    private fun setFullPlayer(enabled: Boolean) {
+        fullPlayer = enabled
+        if (Build.VERSION.SDK_INT >= 30) {
+            val types = if (enabled) 0 else regularInsets
+            lp.setFitInsetsTypes(types)
+            tlp.setFitInsetsTypes(types)
+        }
     }
 
     init {
@@ -178,7 +217,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         }
     }
     private fun syncRing(){
-        if(!attached||drawing==false||!ringOn||hiddenNow||suspended||isLandscape()){
+        if(!attached||drawing==false||!ringOn||hiddenNow||blocked||fullPlayer||isLandscape()){
             if(ring.isAttachedToWindow)runCatching{wm.removeViewImmediate(ring)}
             return
         }
@@ -197,14 +236,33 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         val next=Prefs.of(ctx).getStringSet("hiddenApps",emptySet())?.contains(pkg)==true
         if(next!=hideForApp){hideForApp=next;applyVisibility()}
     }
-    private fun fullSize(){
-        val screen=if(Build.VERSION.SDK_INT>=30)wm.currentWindowMetrics.bounds.height() else ctx.resources.displayMetrics.heightPixels
-        command("height:"+max(450,(screen/(zoom()*density)).toInt()-9))
+    private var fullWidth = 0
+    private var fullHeight = 0
+    private fun fullSize() {
+        var top = 0
+        var bottom = 0
+        if (Build.VERSION.SDK_INT >= 30) {
+            val metrics = wm.currentWindowMetrics
+            fullWidth = metrics.bounds.width()
+            fullHeight = metrics.bounds.height()
+            val bars = metrics.windowInsets.getInsetsIgnoringVisibility(
+                android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+            )
+            top = bars.top
+            bottom = bars.bottom
+        } else {
+            @Suppress("DEPRECATION")
+            val metrics = android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }
+            fullWidth = metrics.widthPixels
+            fullHeight = metrics.heightPixels
+        }
+        val scale = zoom() * density
+        web.evaluateJavascript("window.__safeArea&&__safeArea(${top / scale},${bottom / scale})", null)
     }
     private var drawing:Boolean?=null
     private fun updateDrawing(){
         val awake=(ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
-        val visible=attached && !hiddenNow && !suspended && awake
+        val visible=attached && !hiddenNow && !blocked && awake
         if(visible==drawing)return
         drawing=visible
         if(attached)command(if(visible)"drawing:on" else "drawing:off")
@@ -222,11 +280,12 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
     }
     private fun applyVisibility() {
         handler.post {
+            if (!attached) return@post
             val hide = !fullPlayer && (hideForApp || Prefs.hideFullscreen(ctx) && (fullscreen || isLandscape()))
-            root.visibility = if (suspended) View.GONE else View.VISIBLE
+            root.visibility = if (blocked) View.GONE else View.VISIBLE
             // прозрачность окна, а не вида: страница живёт дальше, музыка и таймеры не останавливаются
             lp.alpha = if (hide) 0f else 1f
-            touch.visibility = if (suspended || hide) View.GONE else View.VISIBLE
+            touch.visibility = if (blocked || hide) View.GONE else View.VISIBLE
             if (hide && !hiddenNow) web.evaluateJavascript("window.__outside&&__outside()", null)
             val changed = hide != hiddenNow
             hiddenNow = hide
@@ -251,12 +310,15 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             }
         } else when (name) {
             "mi:full" -> {
-                fullPlayer=args.optBoolean(0)
+                setFullPlayer(args.optBoolean(0))
+                shrinkJob?.let(handler::removeCallbacks)
+                if (fullPlayer) fullSize()
                 applyZoom()
-                if(fullPlayer)fullSize()
                 applyVisibility()
-                lastLayout="";resize()
+                // При выходе следующее win:box уже содержит размеры нового экрана.
+                if (fullPlayer) resize()
             }
+            "mi:hideForShot" -> screenshotPreview()
             "mi:ring" -> {ringOn=args.optBoolean(0);syncRing()}
             "mi:beat" -> if(ringOn) {
                 val rgb=args.optString(0).split(',').mapNotNull{it.trim().toIntOrNull()?.coerceIn(0,255)}
@@ -512,7 +574,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
 
     private fun zoom(): Float {
         val m = ctx.resources.displayMetrics
-        if(fullPlayer)return min(m.widthPixels/(density*460f),m.heightPixels/(density*460f))
+        if (fullPlayer) return min(fullWidth, fullHeight) / (density * 460f)
         val widthDp = min(m.widthPixels, m.heightPixels) / density // по короткой стороне: в альбомной ориентации остров не растёт
         return min(1f, (widthDp - 16f) / 460f)
     }
@@ -535,8 +597,8 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         val grow = w >= boxW && h >= boxH && extraH >= appliedExtra
         boxW = w; boxH = h; appliedExtra = extraH
         shrinkJob?.let { handler.removeCallbacks(it) }
-        if (grow) resize() else {
-            shrinkJob = Runnable { resize() }.also { handler.postDelayed(it, 650) }
+        if (grow || fullPlayer || lp.width == fullWidth) resize() else {
+            shrinkJob = Runnable { resize() }.also { handler.postDelayed(it, 305) }
         }
     }
 
@@ -544,15 +606,15 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         val z = zoom()
         val d = density
         // окно с интерфейсом вмещает самое большое состояние острова и меню площадок
-        lp.width = max(1, (460f * z * d).toInt())
-        lp.height = max(1, (max(BIG_H,boxH+9f) * z * d).toInt())
+        lp.width = if (fullPlayer) fullWidth else max(1, (460f * z * d).toInt())
+        lp.height = if (fullPlayer) fullHeight else max(1, (max(BIG_H,boxH+9f) * z * d).toInt())
         val screenW = ctx.resources.displayMetrics.widthPixels
         val maxX = max(0, (screenW - lp.width) / 2)
         lp.x = if(fullPlayer) 0 else (offXdp * d).toInt().coerceIn(-maxX, maxX)
         lp.y = if (hiddenNow) -20000 else if(fullPlayer) 0 else (topDp * d - 8f * z * d).toInt()
-        tlp.width = max(1, (boxW * z * d).toInt())
+        tlp.width = if (fullPlayer) fullWidth else max(1, (boxW * z * d).toInt())
         // интерфейс держит остров на 8 px ниже верха страницы; открытое меню площадок тянет окно ещё ниже
-        tlp.height = max(1, (max(boxH + 8f, appliedExtra) * z * d).toInt())
+        tlp.height = if (fullPlayer) fullHeight else max(1, (max(boxH + 8f, appliedExtra) * z * d).toInt())
         tlp.y = lp.y
         tlp.x = lp.x
         if (!attached) return
@@ -576,9 +638,9 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         topDp = Prefs.top(ctx).toFloat(); offXdp = Prefs.x(ctx).toFloat()
         if (!Prefs.enabled(ctx)) { hide(); return }
         show()
+        if (fullPlayer) fullSize()
         resize()
-        applyZoom(true)
-        if(fullPlayer)fullSize()
+        applyZoom()
         applyVisibility()
     }
 
@@ -603,8 +665,13 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
 
     fun hide() {
         if (!attached) return
+        DiscordBridge.stop()
         runCatching { networks.unregisterNetworkCallback(networkCallback) }
         runCatching{ctx.unregisterReceiver(screenReceiver)}
+        handler.removeCallbacks(restorePreview)
+        shrinkJob?.let(handler::removeCallbacks)
+        previewActive = false
+        setFullPlayer(false)
         drawing=null;ringOn=false;syncRing()
         try { wm.removeView(probe) } catch (_: Exception) {}
         try { wm.removeView(touch) } catch (_: Exception) {}

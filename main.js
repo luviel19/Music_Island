@@ -283,7 +283,10 @@ on('win:drag-start', (_e, dx, dy) => {
   const c = screen.getCursorScreenPoint();
   // Учитываем смещение до порога захвата, чтобы точка под курсором не сдвигалась.
   const offset = (v) => Number.isFinite(v) ? Math.min(256, Math.max(-256, v)) : 0;
-  drag = { cx: c.x - offset(dx), cy: c.y - offset(dy), x: vp.x, y: vp.y };
+  // Раскрытое окно у края экрана смещено относительно свёрнутого.
+  // Захватываем его за видимую точку, иначе курсор сначала тянет пустой зазор.
+  const visible = clampPill(vp.x, vp.y, box);
+  drag = { cx: c.x - offset(dx), cy: c.y - offset(dy), x: visible.x, y: visible.y };
 });
 on('win:drag-move', () => {
   if (!drag) return;

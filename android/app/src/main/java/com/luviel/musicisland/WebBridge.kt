@@ -63,6 +63,9 @@ class WebBridge(private val ctx: Context) {
         fun fail(msg: String) = done(JSONObject().put("ok", false).put("error", msg).toString())
         try {
             when (name) {
+                "studio:discordAvailable" -> ok(BuildConfig.DISCORD_SDK)
+                "studio:discordStatus" -> ok(DiscordBridge.status)
+                "studio:presence" -> ok(DiscordBridge.update(args.optJSONObject(0)))
                 "studio:relay" -> {
                     val id = args.getInt(0)
                     val op = args.getString(1)

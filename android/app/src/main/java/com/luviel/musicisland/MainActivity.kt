@@ -50,6 +50,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiscordBridge.attach(this)
         window.statusBarColor = bg
         window.navigationBarColor = bg
         val layout = LinearLayout(this).apply {
@@ -111,6 +112,7 @@ class MainActivity : Activity() {
         pages[2].addView(card().apply {
             addView(menuButton("Большой плеер"){IslandHost.command("full")})
             addView(menuButton("Настройки плеера"){IslandHost.command("studio:player")})
+            addView(menuButton("Музыка в Discord"){IslandHost.command("studio:discord")})
             addView(menuButton("Устройства и пульт"){IslandHost.command("studio:link")})
             addView(menuButton("Узнать песню рядом"){startActivity(android.content.Intent(this@MainActivity,SongActivity::class.java))})
             addView(menuButton("Мои итоги"){IslandHost.command("stats")})

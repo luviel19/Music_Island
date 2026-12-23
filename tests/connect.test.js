@@ -57,7 +57,10 @@ test('Both clients pair, skip both ways, stop publishing while idle and revoke a
           if(op==='save'){session.account=value;return true}
           if(op==='clear')session.account='';
         }
-      },render(){},execute:async cmd=>shared.push([phone,cmd]),
+      },render(){},execute:async cmd=>{
+        shared.push([phone,cmd]);
+        if(cmd.action==='presence')return cmd.data?'phone':'idle';
+      },
       snapshot:()=>{session.sent++;return {track,playing:true,style:{},currentMs:7000,synced:true,lines:[{t:0,s:'Строка'}]}}
     });
     return Object.assign(client,{session});
@@ -77,6 +80,11 @@ test('Both clients pair, skip both ways, stop publishing while idle and revoke a
   assert.equal(ph.ui.peer.lines[0].s,'Строка');
   await pc.run('next');await ph.run('prev');await pc.run('toggle');await ph.run('seek',42000);
   assert.deepEqual(shared,[[true,{action:'next'}],[false,{action:'prev'}],[true,{action:'toggle'}],[false,{action:'seek',data:42000}]]);
+  const status=await ph.run('presence',{source:'ym',id:'41',title:'Тест',artists:'Песня',currentMs:1234,durationMs:60000,token:'secret'});
+  assert.equal(status,'phone');
+  assert.equal(shared.at(-1)[1].data.url,'https://music.yandex.ru/track/41');
+  assert.equal('token' in shared.at(-1)[1].data,false);
+  assert.equal(await ph.run('presence',null),'idle');
   pc.session.watch=ph.session.watch=false;
   await until(()=>!pc.observing()&&!ph.observing());
   const sent=pc.session.sent+ph.session.sent;
