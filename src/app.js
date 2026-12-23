@@ -77,7 +77,7 @@ const host = {
   },
   setProgress(pos, dur) {
     T.pos = pos; T.at = performance.now();
-    if (dur) { const was = T.dur; T.dur = dur; $('#tDur').textContent = fmt(dur / 1000); if (Math.abs(dur - was) > 1500) lfmFeed(); }
+    if (dur && dur !== T.dur) { const was = T.dur; T.dur = dur; $('#tDur').textContent = fmt(dur / 1000); if (Math.abs(dur - was) > 1500) lfmFeed(); }
     tick();
   },
   setVolume(v) {
@@ -125,7 +125,7 @@ island.addEventListener('animationend', (e) => {
 
 function applyState() {
   if (S.open) island.classList.remove('entering');
-  island.dataset.state = !S.open ? 'compact' : T.authNeeded && S.sub!=='studio' ? 'auth' : S.sub;
+  island.dataset.state = !S.open ? 'compact' : T.authNeeded && S.sub!=='studio' && !(S.sub==='stage'&&window.MI?.remoteStage()) ? 'auth' : S.sub;
   window.MI?.state(island.dataset.state);
   if (typeof Search !== 'undefined') Search.sync(island.dataset.state === 'search');
   if (typeof LastFm !== 'undefined') LastFm.sync(island.dataset.state === 'lastfm');
@@ -365,8 +365,8 @@ function renderPlay() {
   $('#play').setAttribute('aria-label', waiting ? 'Отменить автовозобновление' : pause ? 'Пауза' : T.playbackStatus === 'resume' ? 'Продолжить трек' : 'Воспроизвести');
 }
 function tick() {
-  if (!T.track) return;
-  $('#tCur').textContent = fmt(posNow() / 1000);
+  if (!T.track || (window.Android&&(document.hidden||window.miIdle))) return;
+  const clock=$('#tCur'),label=fmt(posNow()/1000);if(clock.textContent!==label)clock.textContent=label;
 }
 setInterval(tick, 250);
 
@@ -392,6 +392,7 @@ function showNext(item, seconds) {
   }
 }
 function checkNext() {
+  if(window.Android && (document.hidden||window.miIdle))return;
   const enabled = S.settings.previewNext !== false && !!T.track && !T.authNeeded && P?.caps?.queue !== false;
   const key = enabled ? JSON.stringify([S.source, T.track.id, T.track.title, T.track.artists]) : '';
   if (previewKey !== key) {
@@ -411,7 +412,7 @@ function checkNext() {
   const next = P.id === 'sp' ? remoteNext?.item : P.upcoming?.();
   showNext(next, Math.ceil(left));
 }
-setInterval(checkNext, 125);
+setInterval(checkNext, window.Android?300:125);
 
 
 // ───────────────────── волна и эквалайзер ─────────────────────
@@ -651,6 +652,7 @@ function drawBg(now) {
 // на паузе перерисовываем только то, что изменилось (иначе процессор зря крутит анимацию)
 let lastSig = '';
 setInterval(() => {
+  if(window.Android && (document.hidden||window.miIdle))return;
   const st = island.dataset.state, now = performance.now();
   if (st !== 'compact' && st !== 'expanded' && st !== 'karaoke') { bassPulse(null); return; }
   const peek = st === 'karaoke' && island.classList.contains('peek');
@@ -668,7 +670,7 @@ setInterval(() => {
   if (compact) drawEq(now);
   if (wantsGrid) drawBg(now);
   if (st === 'expanded' || peek) drawWave(now);
-}, 33);
+}, window.Android?50:33);
 
 let modesFor = null;
 function renderControls() {
@@ -771,7 +773,7 @@ function userNext() { window.MI?.skip(); return P.next(); }
 $('#next').onclick = guard(userNext);
 $('#prev').onclick = guard(() => P.prev());
 $('#shuffle').onclick = guard(() => P.toggleShuffle());
-$('#like').onclick = async () => {
+async function toggleLike() {
   if (!T.track || P.caps.like === false) return;
   const track = T.track, provider = P;
   const on = !T.liked;
@@ -785,6 +787,7 @@ $('#like').onclick = async () => {
     T.liked = !on; renderLike(); if (e.message !== 'auth') flash(e.message);
   }
 };
+$('#like').onclick = toggleLike;
 $('#pin').onclick = () => host.setSetting({ alwaysOnTop: !S.settings.alwaysOnTop });
 $('#toQueue').onclick = () => setSub('queue');
 $('#toInfo').onclick = () => setSub('details');
@@ -823,7 +826,7 @@ function closeMenu() {
 }
 $('#src').onclick = () => (S.menuOpen ? closeMenu() : openMenu());
 document.addEventListener('pointerdown', (e) => { if (S.menuOpen && !e.target.closest('#menu, #src')) closeMenu(); });
-document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => setSub('expanded')));
+document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => window.MI?.back() || setSub('expanded')));
 function renderXf() {
   const x = P.crossfade;
   $('#dXf').style.display = x ? '' : 'none';
@@ -1182,7 +1185,7 @@ function showUpdate(info) {
   if (T.authNeeded || S.sub !== 'expanded') return;
   setOpen(true); setSub('update');
   clearTimeout(autoCloseT);
-  autoCloseT = setTimeout(() => { if (!S.over && !S.busy) setOpen(false); }, 12000); // само закроется, если не наводили мышь
+  autoCloseT = setTimeout(() => { if (!S.over && !S.busy && !window.MI?.pinned()) setOpen(false); }, 12000); // само закроется, если не наводили мышь
 }
 $('#updGo').onclick = () => { call('update:open'); setSub('expanded'); };
 $('#updLater').onclick = () => setSub('expanded');

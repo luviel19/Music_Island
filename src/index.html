@@ -2,10 +2,11 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; media-src https: blob:; frame-src http://localhost:*; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; media-src https: blob:; connect-src 'self' https://music.ltunblock.online; frame-src http://localhost:*; style-src 'self' 'unsafe-inline'">
 <title>Island</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="devices.css">
 </head>
 <body>
 
@@ -79,6 +80,7 @@
           <div class="artist" id="playbackStatus" role="status" hidden></div>
           <div class="upcoming"><img alt=""><div><small></small><strong></strong></div></div>
         </div>
+        <button id="toDevices" class="device-entry" aria-label="Устройства и пульт" data-tip="Устройства и пульт"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 17H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v2M6 20h6M9 17v3"/><rect x="14" y="9" width="8" height="13" rx="1.6"/><path d="M17 19.5h2"/></svg><i></i></button>
         <button class="ib klr" id="toLyrics" data-tip="Караоке"><svg><use href="#i-mic"/></svg></button>
         <button class="ib like" id="dislike" data-tip="Не нравится" style="display:none"><svg><use href="#i-dislike"/></svg></button>
         <button class="ib like" id="like" data-tip="Нравится"><svg><use href="#i-heart"/></svg></button>
@@ -256,6 +258,9 @@
 <script src="visual.js"></script>
 <script src="lyrics.js"></script>
 <script src="art.js"></script>
+<script src="connect-protocol.js"></script>
+<script src="connect-client.js"></script>
+<script src="sing.js"></script>
 <script src="studio.js"></script>
 <script src="link.js"></script>
 </body>

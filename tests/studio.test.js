@@ -64,5 +64,54 @@ test('Local Connect completes TLS, issues single-use pairing, and requires a ses
     server.update({playing:true});assert.ok((await post('/state',{},auth.token)).playing);
     assert.equal((await post('/action',{action:'next'},auth.token)).result,'ok');
     assert.deepEqual(actions,[{action:'next'}]);
+    assert.ok((await post('/publish',{data:{playing:true}},auth.token)).ok);
+    assert.ok(server.status().peer.state.playing);
+    const done=server.ask({action:'next'});
+    const {job}=await post('/pulse',{data:{}},auth.token);
+    assert.equal(job.action,'next');
+    await post('/answer',{data:{id:job.id,result:'ok'}},auth.token);
+    assert.equal(await done,'ok');
+    global.IslandProtocol=require('../src/connect-protocol');
+    const createClient=require('../src/connect-client');
+    let watching=true;
+    const commands=[];
+    const client=createClient({
+      phone:true,watch:()=>watching,render(){},
+      raw:async(name,msg)=>{
+        if(name==='studio:account')return null;
+        if(msg.action==='info')return {saved:true,duplex:auth.duplex};
+        if(msg.action==='forget')return {};
+        const route=['publish','pulse','answer','observe'].includes(msg.action)?msg.action:'action';
+        return post('/'+route,msg,auth.token);
+      },
+      execute:async msg=>commands.push(msg),
+      snapshot:()=>({track:{source:'media',id:'phone',title:'Phone'},style:{}})
+    });
+    await client.init();
+    const until=async fn=>{
+      for(let attempt=0;attempt<80;attempt++){
+        if(fn())return;
+        await new Promise(resolve=>setTimeout(resolve,35));
+      }
+      assert.fail('timeout '+fn);
+    };
+    server.status(true);
+    server.update({track:{source:'ym',id:'pc',title:'Computer'}});
+    const interval=setInterval(()=>client.step(),30);
+    try{
+      await until(()=>client.ui.peer?.track?.id==='pc'&&server.status().peer.state?.track?.id==='phone');
+      await client.run('prev');
+      assert.equal(actions.at(-1).action,'prev');
+      assert.equal(await server.ask({action:'toggle'}),'ok');
+      assert.deepEqual(commands,[{action:'toggle'}]);
+      watching=false;
+      await until(()=>!server.status().peer.watching);
+      server.status(false);
+      await until(()=>!client.observing());
+      assert.equal(await server.ask({action:'next'}),'ok');
+      assert.equal(commands.at(-1).action,'next');
+    }finally{
+      clearInterval(interval);await client.forget(true);
+    }
   }finally{server.stop()}
 });

@@ -64,7 +64,7 @@ window.MI = (() => {
     const active=T.playing && P?.caps?.eq!==false && window.AudioFx?.spectrum?.(bands);
     if(!active) for(let j=0;j<28;j++) bands[j]=T.playing?.16+.52*Math.abs(Math.sin(j*.47+performance.now()/480)*Math.cos(j*.8+performance.now()/330)):.016;
   }
-  const header={look:'Оформление',player:'Управление',stats:'Статистика',history:'История',link:'Connect'};
+  const header={look:'Оформление',player:'Управление',stats:'Статистика',history:'История',link:'Устройства'};
   function open(which='look') {
     tab=which;
     setOpen(true); setSub('studio'); render();
@@ -75,7 +75,11 @@ window.MI = (() => {
       if(panel.contains(document.activeElement))document.activeElement.blur();
       if(panel.childNodes.length)panel.replaceChildren();
     }
-    if(st!=='stage' && full.childNodes.length) {
+    const overlay=!!screen && (st==='studio'||st==='queue');
+    island.classList.toggle('stage-stack',overlay);
+    full.inert=overlay;
+    if(st!=='stage' && !overlay && full.childNodes.length) {
+      screen=null;stageRemote=false;singing=false;
       full.replaceChildren();
       if(phone) bridge.send('mi:full',false);
     }
@@ -99,11 +103,11 @@ window.MI = (() => {
     const top=keep?$('.pane',panel)?.scrollTop||0:0;
     if(panel.contains(document.activeElement))document.activeElement.blur();
     preview=null;
-    const bar=$el('div','studio-bar'),back=btn('',()=>setSub('expanded'),'ib');back.innerHTML=icon('back');back.title='К плееру';
-    const close=btn('×',()=>setOpen(false),'ib close-studio');close.title='Свернуть';
-    bar.append(back,$el('b','',header[tab]),close);
+    const bar=$el('div','studio-bar'),goBack=btn('',()=>back()||setSub('expanded'),'ib');goBack.innerHTML=icon('back');goBack.title='К плееру';
+    const close=btn('×',()=>{if(!back())setOpen(false)},'ib close-studio');close.title='Свернуть';
+    bar.append(goBack,$el('b','',header[tab]),close);
     const tabs=$el('div','studio-tabs');
-    for(const [id,t] of Object.entries({look:'Стиль',player:'Плеер',stats:'Итоги',history:'История',link:'Connect'})) tabs.append(btn(t,()=>{tab=id;render()},id===tab?'sel':''));
+    for(const [id,t] of Object.entries({look:'Стиль',player:'Плеер',stats:'Итоги',history:'История',link:'Пульт'})) tabs.append(btn(t,()=>{tab=id;render()},id===tab?'sel':''));
     const body=$el('div','pane'),msg=$el('div');msg.id='studioNote';msg.hidden=true;
     panel.replaceChildren(bar,tabs,body,msg);
     if(tab==='look')look(body);
@@ -250,40 +254,109 @@ window.MI = (() => {
     }
     input.oninput=()=>{query=input.value;show()};date.onchange=()=>{filter=date.value;show()};show();
   }
-  function immersive() {
-    setOpen(true); setSub('stage');
-    full.innerHTML='<div class="stage-head"><button aria-label="Назад">'+icon('back')+'</button><b>СЕЙЧАС ИГРАЕТ</b><button aria-label="Настройки">•••</button></div><div class="record"><img alt=""><canvas width="460" height="128"></canvas></div><div class="stage-meta"><b></b><small></small></div><div class="stage-lyric"></div><input type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="stage-times"><span></span><span></span></div><div class="stage-controls"></div>';
-    $('.stage-head button',full).onclick=()=>setSub('expanded');
-    $('.stage-head button:last-child',full).onclick=()=>open();
-    const tools=$('.stage-controls',full);
-    for(const [id,title,fn] of [['heart','Лайк',()=>$('#like').click()],['next','Назад',()=>P.prev()],['play','Пауза',()=>P.toggle()],['next','Дальше',userNext],['list','Очередь',()=>setSub('queue')]]){
-      const b=btn('',guard(fn));b.ariaLabel=title;b.innerHTML=icon(id);tools.append(b);
-    }
-    $('input',full).oninput=e=>{if(T.dur)P.seek?.(T.dur*+e.target.value/1000)};
-    if(phone)bridge.send('mi:full',true);
+  let stageRemote=false,singing=false,screen=null;
+  function back(){
+    if(!screen)return false;
+    if(S.sub!=='stage'){setSub('stage');drawStage(true);screen?.sing.reflow();return true}
+    if(stageRemote){screen=null;open('link')}
+    else setSub('expanded');
+    return true;
+  }
+  function stageError(e){
+    if(!screen)return;
+    const msg=screen.msg;msg.textContent=e?.message||String(e);msg.hidden=false;
+    clearTimeout(msgTimer);msgTimer=setTimeout(()=>msg.hidden=true,2500);
+  }
+  function stageAction(action,data){
+    if(stageRemote)return LinkUI.send(action,data);
+    if(action==='prev')return P.prev();
+    if(action==='toggle')return P.toggle();
+    if(action==='next')return userNext();
+    if(action==='like')return toggleLike();
+    if(action==='seek')return P.seek(data);
+    if(action==='volume')return setVol(data);
+  }
+  function perform(action,data){return Promise.resolve().then(()=>stageAction(action,data)).catch(stageError)}
+  function showLyrics(v){
+    singing=v;full.classList.toggle('is-singing',v);
+    screen.lyrics.classList.toggle('selected',v);screen.lyrics.textContent=v?'Обложка':'Караоке';
+    screen.size.hidden=!v;screen.mode.textContent=stageRemote?(v?'Караоке':'Пульт')+(phone?' · ПК':' · Телефон'):v?'Караоке':'Сейчас играет';
+    if(v)screen.sing.resume();
     drawStage(true);
   }
-  function drawStage(change) {
-    if(!full.firstChild)return;
-    const t=T.track;
-    if(change||full.dataset.id!==String(t?.id)){
-      full.dataset.id=t?.id;
-      setCover($('img',full),t?.cover);
-      $('.stage-meta b',full).textContent=t?.title||P?.name||'Music Island';
-      $('.stage-meta small',full).textContent=t?.artists||'';
+  function immersive(opts={}){
+    const wasOpen=!!screen;
+    stageRemote=opts.remote===true;
+    setOpen(true);setSub('stage');
+    if(island.dataset.state!=='stage')return;
+    full.innerHTML='<div class="stage-head"><button aria-label="Выйти из плеера">'+icon('back')+'</button><b></b><button aria-label="Размер текста" class="sing-size">Аа</button><button aria-label="Настройки">•••</button></div><div class="record"><img alt=""><canvas width="460" height="128"></canvas></div><div class="stage-meta"><b></b><small></small></div><button class="stage-lyric"></button><div class="sing-box"></div><div class="stage-seek"><input type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="stage-times"><span></span><span></span></div></div><div class="stage-controls"></div><div class="stage-options"></div><div class="stage-message" hidden></div>';
+    const get=sel=>$(sel,full),tools=get('.stage-controls');
+    const transport=[];
+    for(const [id,title,action] of [['heart','Лайк','like'],['next','Предыдущий трек','prev'],['play','Пауза','toggle'],['next','Следующий трек','next'],['list','Очередь','queue']]){
+      const b=btn('',()=>action==='queue'?(stageRemote?open('link'):setSub('queue')):perform(action));
+      b.ariaLabel=title;b.innerHTML=icon(id);tools.append(b);transport.push(b);
     }
-    const line=Lyrics.current();
-    if($('.stage-lyric',full).textContent!==line)$('.stage-lyric',full).textContent=line;
-    const ctl=$('.stage-controls',full).children;
-    ctl[0].disabled=P?.caps.like===false;ctl[0].classList.toggle('favorite',T.liked);
-    ctl[4].disabled=P?.caps.queue===false;
-    $('use',ctl[2]).setAttribute('href',T.playing?'#i-pause':'#i-play');
-    const pos=posNow();
-    if(!$('input',full).matches(':active'))$('input',full).value=1000*pos/(T.dur||1);
-    $('.stage-times span',full).textContent=fmt(pos/1000);
-    $('.stage-times span:last-child',full).textContent=fmt(T.dur/1000);
-    const ctx=$('canvas',full).getContext('2d');ctx.clearRect(0,0,460,128);
-    SoundArt.paint(ctx,pref.viz,bands,460,128,performance.now(),ACC);
+    const seek=get('.stage-seek input'),lyrics=btn('Караоке',()=>showLyrics(!singing));
+    const controls=get('.stage-options');
+    const volume=$el('input');volume.type='range';volume.ariaLabel='Громкость плеера';volume.min=0;volume.max=100;
+    volume.oninput=()=>{if(!stageRemote)perform('volume',+volume.value/100)};
+    volume.onchange=()=>{if(stageRemote)perform('volume',+volume.value/100)};
+    const speaker=$el('label');speaker.innerHTML=icon('vol');speaker.append(volume);
+    controls.append(lyrics,speaker,btn('Устройства',()=>open('link')));
+    screen={seek,volume,speaker,lyrics,transport,img:get('img'),title:get('.stage-meta b'),artist:get('.stage-meta small'),
+      line:get('.stage-lyric'),pos:get('.stage-times span'),dur:get('.stage-times span:last-child'),mode:get('.stage-head b'),
+      msg:get('.stage-message'),ctx:get('canvas').getContext('2d'),size:get('.sing-size'),play:$('use',transport[2]),
+      sing:singPanel(get('.sing-box'),ms=>perform('seek',ms))};
+    get('.stage-head button').onclick=back;
+    get('.stage-head button:last-child').onclick=()=>open('player');
+    screen.size.onclick=()=>screen.sing.larger();
+    screen.line.onclick=()=>showLyrics(true);
+    seek.oninput=()=>{screen.pos.textContent=fmt(screen.duration*seek.value/1000000)};
+    seek.onchange=()=>{if(screen.duration)perform('seek',screen.duration*seek.value/1000)};
+    if(phone&&!wasOpen)bridge.send('mi:full',true);
+    showLyrics(opts.sing===true);
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&screen&&!e.target.closest('input')){e.preventDefault();e.stopImmediatePropagation();back()}
+  },true);
+  function drawStage(change=false){
+    if(!screen||S.sub!=='stage')return;
+    const view=screen, r=stageRemote?LinkUI.peer():null, lost=stageRemote&&!r;
+    const t=stageRemote?r?.track:T.track, id=(t?.id||'')+'|'+t?.title;
+    const label=(el,v)=>{if(el.textContent!==v)el.textContent=v};
+    const playing=stageRemote?r?.playing:T.playing;
+    const cover=stageRemote?r?.art:t?.cover;
+    if(change||view.id!==id||view.cover!==cover){
+      view.id=id;view.cover=cover;setCover(view.img,cover);
+      label(view.title,t?.title||(lost?'Устройство не в сети':'Выбери песню'));
+      label(view.artist,t?.artists||(stageRemote?'':P?.name||'Music Island'));
+    }
+    const duration=stageRemote?r?.track?.durationMs||0:T.dur||0;view.duration=duration;
+    const pos=stageRemote?LinkUI.position(r):P?.positionMs?.()??posNow();
+    const lyricData=stageRemote?r||{}:Lyrics.page();
+    if(singing)view.sing.update(lyricData,pos,id);
+    else label(view.line,lyricData.words||'Показать текст песни');
+    const ctl=view.transport,vol=stageRemote?r?.volume:P?.caps.volume===false?null:T.volume;
+    view.speaker.hidden=vol==null;
+    if(vol!=null&&!view.volume.matches(':active'))view.volume.value=Math.round(vol*100);
+    ctl[0].disabled=stageRemote?!r?.canLike:!t||P?.caps.like===false;
+    ctl[0].classList.toggle('favorite',!!(stageRemote?r?.liked:T.liked));
+    ctl[4].disabled=!stageRemote&&P?.caps.queue===false;
+    for(const i of [1,2,3])ctl[i].disabled=lost;
+    if(change||view.playing!==playing){
+      view.playing=playing;view.play.setAttribute('href',playing?'#i-pause':'#i-play');
+      ctl[2].ariaLabel=playing?'Пауза':'Играть';
+    }
+    view.seek.disabled=!duration||lost||(stageRemote&&!r?.canSeek);
+    if(!view.seek.matches(':active')){
+      view.seek.value=Math.round(1000*pos/(duration||1));label(view.pos,fmt(pos/1000));
+    }
+    label(view.dur,fmt(duration/1000));
+    if(!singing&&!stageRemote&&(change||playing||view.paintedPlaying!==playing)){
+      view.paintedPlaying=playing;
+      view.ctx.clearRect(0,0,460,128);
+      SoundArt.paint(view.ctx,pref.viz,bands,460,128,performance.now(),ACC);
+    }
   }
   function volume(v,system=false) {
     if(S.open||(!system&&P.caps.volume===false))return;
@@ -307,7 +380,7 @@ window.MI = (() => {
   if(phone) {
     function stop(){clearTimeout(gesture?.timer);gesture=null}
     island.addEventListener('touchstart',e=>{
-      stop(); if(!zone(e)||e.touches.length!==1)return;
+      stop(); if(stageRemote||!zone(e)||e.touches.length!==1)return;
       const t=e.touches[0];
       gesture={x:t.clientX,y:t.clientY,hold:false};
       gesture.timer=setTimeout(()=>{
@@ -323,8 +396,9 @@ window.MI = (() => {
     island.addEventListener('touchcancel',stop);
     island.addEventListener('touchend',e=>{
       if(!gesture)return;
+      if(stageRemote){stop();if(e.cancelable)e.preventDefault();return}
       const t=e.changedTouches[0],x=t.clientX-gesture.x,y=t.clientY-gesture.y,held=gesture.hold;
-      stop();e.preventDefault();suppress=Date.now()+520;
+      stop();if(e.cancelable)e.preventDefault();suppress=Date.now()+520;
       if(held)return;
       if(Math.abs(x)>39&&Math.abs(x)>Math.abs(y)*1.25){
         clearTimeout(lastTap);lastTap=0;vibrate();guard(()=>x<0?userNext():P.prev())();return;
@@ -364,6 +438,8 @@ window.MI = (() => {
     };
   }
   function command(name,arg){
+    if(name==='join'||name==='lan'){window.LinkUI?.pairEvent(name);return true}
+    if(name==='drawing'){window.miIdle=arg==='off';document.documentElement.classList.toggle('sleeping',window.miIdle);return true}
     if(name==='studio'){open(arg);return true}
     if(name==='full'){immersive();return true}
     if(name==='volumeUp'||name==='volumeDown'){if(P.caps.volume!==false)setVol(T.volume+(name==='volumeUp'?.05:-.05));return true}
@@ -373,7 +449,7 @@ window.MI = (() => {
     if(name==='sleep'){setTimer(timer?0:30);return true}
     if(name==='look'||name==='history'||name==='stats'){open(name);return true}
     if(name==='game'){
-      game=arg==='on'&&pref.game;if(game&&S.open&&S.sub!=='studio')setOpen(false);apply(false);return true;
+      game=arg==='on'&&pref.game;if(game&&S.open&&S.sub!=='studio'&&!screen)setOpen(false);apply(false);return true;
     }
     if(name==='duck'){
       duck=arg==='on'&&pref.duck?.24:1;applyGain();return true;
@@ -381,17 +457,18 @@ window.MI = (() => {
     if(name==='output'){if(pref.output&&!$('#quickVolume').matches(':active'))volume(safe(+arg/100,0,1),true);return true}
     if(name==='mirror'){mirror=arg==='on';return true}
     if(name==='height'&&phone&&+arg>=450){
-      immersiveH=+arg;island.style.setProperty('--screen-h',immersiveH+'px');if(S.sub==='stage')syncBox();return true;
+      immersiveH=+arg;island.style.setProperty('--screen-h',immersiveH+'px');if(screen){syncBox();if(singing)screen.sing.reflow()}return true;
     }
     return false;
   }
   $('#toStudio').onclick=()=>open();
   setInterval(()=>{
-    if(!P)return;
+    if(!P||(phone&&(window.miIdle||document.hidden)))return;
     const now=performance.now(),st=island.dataset.state;
     const show=!!preview||st==='stage'||mirror||pref.theme==='particles'||(phone&&pref.ring);
-    if(!show || (!T.playing&&now-vizTime<300))return;
-    vizTime=now;sample();
+    if(!show || (!T.playing&&!(stageRemote&&LinkUI.peer()?.playing)&&now-vizTime<300))return;
+    vizTime=now;
+    if(preview||mirror||(st==='stage'&&!singing&&!stageRemote)||pref.theme==='particles'||pref.ring)sample();
     if(preview)for(const [cv,k] of preview){
       const ctx=cv.getContext('2d');ctx.clearRect(0,0,184,70);SoundArt.paint(ctx,k,bands,184,70,motion?now:0,ACC);
     }
@@ -400,9 +477,9 @@ window.MI = (() => {
       bands:Array.from(bands),color:ACC,mode:pref.viz,playing:T.playing,position:posNow(),duration:T.dur});
     ambient(now);
     if(phone&&pref.ring)bridge.send('mi:beat',String(ACC),bands[1]*.5+bands[2]*.5);
-  },65);
-  return {state,open,render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
-    pinned:()=>S.open&&['studio','stage'].includes(S.sub),moved:()=>Date.now()<dragEnd,consumeClick:e=>phone&&Date.now()<suppress&&!!zone(e),
+  },phone?95:65);
+  return {state,open,back,remoteStage:()=>stageRemote&&S.sub==='stage',render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
+    pinned:()=>S.open&&(!!screen||S.sub==='studio'),moved:()=>Date.now()<dragEnd,consumeClick:e=>phone&&Date.now()<suppress&&!!zone(e),
     needsLyrics:()=>mirror||S.sub==='stage'||window.LinkUI?.lyricMode(),prefs,setPrefs,
     gain:()=>duck*fade, options:pref, ui:{btn,section,toggle,el:$el,field}, get tab(){return tab}};
 })();

@@ -60,6 +60,23 @@ class WebBridge(private val ctx: Context) {
         fun fail(msg: String) = done(JSONObject().put("ok", false).put("error", msg).toString())
         try {
             when (name) {
+                "studio:account" -> when(args.optString(0)){
+                    "read" -> ok(Secrets.get(ctx,"cloudConnect"))
+                    "save" -> {
+                        val value=args.getString(1)
+                        require(Regex("[a-f0-9]{64}").matches(value))
+                        Secrets.put(ctx,"cloudConnect",value)
+                        ok(Secrets.get(ctx,"cloudConnect")==value)
+                    }
+                    "clear" -> {Secrets.put(ctx,"cloudConnect",null); ok(true)}
+                    "invite" -> {
+                        val prefs=Prefs.of(ctx)
+                        val code=prefs.getString("invite",null)
+                        if(code!=null)prefs.edit().remove("invite").apply()
+                        ok(if(prefs.getLong("inviteUntil",0)>System.currentTimeMillis())code else null)
+                    }
+                    else -> fail("Неизвестный запрос")
+                }
                 "studio:remote" -> Thread { try{ok(Connect.send(ctx,args.getJSONObject(0)))}catch(e:Exception){fail("Нет связи с ПК")} }.start()
                 "studio:share" -> Thread { try{Connect.share(ctx,args.getString(0));ok(true)}catch(e:Exception){fail("Не удалось отправить карточку")} }.start()
                 "settings:get" -> ok(WebSettings.get(ctx))
@@ -75,7 +92,7 @@ class WebBridge(private val ctx: Context) {
                 "lyrics:get" -> lyrics(args.optJSONObject(0) ?: JSONObject(), ::ok, ::fail)
                 "media:start" -> { MediaWatcher.start(ctx); ok(true) }
                 "media:stop" -> ok(true)
-                "media:state" -> ok(mediaState())
+                "media:state" -> ok(mediaState(args.optString(0)))
                 "media:cmd" -> { mediaCmd(args.optJSONObject(0) ?: JSONObject()); ok(true) }
                 "clip:read" -> ok(clipboard())
                 "ym:login" -> android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -232,16 +249,20 @@ class WebBridge(private val ctx: Context) {
 
     // ---------- системный плеер ----------
 
-    private fun mediaState(): JSONObject {
+    private fun mediaState(knownArtwork: String): JSONObject {
         val i = MediaWatcher.info
         val c = MediaWatcher.controller
         if (i == null || c == null) return JSONObject().put("ready", true).put("active", false)
         val pkg = c.packageName
         val (name, icon) = appInfo(pkg)
+        val artwork = "$pkg|${i.id}|${i.cover?.hashCode()}"
         return JSONObject().put("ready", true).put("active", true).put("playing", MediaWatcher.playing)
-            .put("app", pkg).put("appName", name).put("appIcon", icon)
+            .put("app", pkg).put("appName", name).put("artwork", artwork)
+            .apply {
+                if (knownArtwork != artwork) put("cover", cover(i).ifEmpty { icon })
+            }
             .put("title", i.title).put("artist", i.artist).put("album", i.album)
-            .put("cover", cover(i)).put("durMs", i.durationMs).put("posMs", MediaWatcher.position())
+            .put("durMs", i.durationMs).put("posMs", MediaWatcher.position())
     }
 
     private fun cover(i: MediaWatcher.Info): String {

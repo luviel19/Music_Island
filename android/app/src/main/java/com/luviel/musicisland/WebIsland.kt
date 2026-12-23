@@ -120,7 +120,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url) ?: audioProxy(request)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.host != DOMAIN // чужие адреса не открываем
-            override fun onPageFinished(view: WebView, url: String?) { Dbg.log("pageFinished $url"); applyZoom(true) }
+            override fun onPageFinished(view: WebView, url: String?) { Dbg.log("pageFinished $url"); applyZoom(true);drawing=null;updateDrawing() }
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 Dbg.log("renderer gone crash=${detail.didCrash()}")
                 return true
@@ -178,7 +178,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         }
     }
     private fun syncRing(){
-        if(!attached||!ringOn||hiddenNow||suspended||isLandscape()){
+        if(!attached||drawing==false||!ringOn||hiddenNow||suspended||isLandscape()){
             if(ring.isAttachedToWindow)runCatching{wm.removeViewImmediate(ring)}
             return
         }
@@ -201,9 +201,21 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         val screen=if(Build.VERSION.SDK_INT>=30)wm.currentWindowMetrics.bounds.height() else ctx.resources.displayMetrics.heightPixels
         command("height:"+max(450,(screen/(zoom()*density)).toInt()-9))
     }
+    private var drawing:Boolean?=null
+    private fun updateDrawing(){
+        val awake=(ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
+        val visible=attached && !hiddenNow && !suspended && awake
+        if(visible==drawing)return
+        drawing=visible
+        if(attached)command(if(visible)"drawing:on" else "drawing:off")
+        syncRing()
+    }
+    private val screenReceiver=object:android.content.BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:android.content.Intent){updateDrawing()}
+    }
     private fun applyVisibility() {
         handler.post {
-            val hide = hideForApp || Prefs.hideFullscreen(ctx) && (fullscreen || isLandscape())
+            val hide = !fullPlayer && (hideForApp || Prefs.hideFullscreen(ctx) && (fullscreen || isLandscape()))
             root.visibility = if (suspended) View.GONE else View.VISIBLE
             // прозрачность окна, а не вида: страница живёт дальше, музыка и таймеры не останавливаются
             lp.alpha = if (hide) 0f else 1f
@@ -211,6 +223,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             if (hide && !hiddenNow) web.evaluateJavascript("window.__outside&&__outside()", null)
             val changed = hide != hiddenNow
             hiddenNow = hide
+            updateDrawing()
             syncRing()
             if (changed) Dbg.log("hide=$hide fs=$fullscreen land=${isLandscape()}")
             if (changed) { lastLayout = ""; resize() } // окно уезжает за экран: надёжнее, чем прозрачность
@@ -234,6 +247,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
                 fullPlayer=args.optBoolean(0)
                 applyZoom()
                 if(fullPlayer)fullSize()
+                applyVisibility()
                 lastLayout="";resize()
             }
             "mi:ring" -> {ringOn=args.optBoolean(0);syncRing()}
@@ -551,6 +565,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         show()
         resize()
         applyZoom(true)
+        if(fullPlayer)fullSize()
         applyVisibility()
     }
 
@@ -562,6 +577,9 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             wm.addView(touch, tlp)
             try { wm.addView(probe, plp) } catch (_: Exception) {}
             attached = true
+            val filter=android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply{addAction(android.content.Intent.ACTION_SCREEN_ON)}
+            if(Build.VERSION.SDK_INT>=33)ctx.registerReceiver(screenReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
+            else ctx.registerReceiver(screenReceiver,filter)
             web.loadUrl("$ORIGIN/app/index.html")
         } catch (_: Exception) { /* нет разрешения на оверлей */ }
     }
@@ -571,7 +589,8 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
 
     fun hide() {
         if (!attached) return
-        ringOn=false;syncRing()
+        runCatching{ctx.unregisterReceiver(screenReceiver)}
+        drawing=null;ringOn=false;syncRing()
         try { wm.removeView(probe) } catch (_: Exception) {}
         try { wm.removeView(touch) } catch (_: Exception) {}
         try { wm.removeView(root) } catch (_: Exception) {}

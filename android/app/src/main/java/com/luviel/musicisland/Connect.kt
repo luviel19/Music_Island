@@ -64,7 +64,10 @@ object Connect {
         }finally{c.disconnect()}
     }
     fun pair(ctx:Context,s:JSONObject){
-        val token=request(s,"pair",JSONObject().put("code",s.getString("code"))).getString("token")
+        require(Secrets.get(ctx,"cloudConnect")==null)
+        val reply=request(s,"pair",JSONObject().put("code",s.getString("code")))
+        val token=reply.getString("token")
+        s.put("duplex",reply.optBoolean("duplex"))
         require(Regex("[a-f0-9]{48}").matches(token))
         s.remove("code");s.put("token",token)
         Secrets.put(ctx,KEY,s.toString())
@@ -73,7 +76,10 @@ object Connect {
         val action=msg.getString("action")
         if(action=="forget"){Secrets.put(ctx,KEY,null);return JSONObject()}
         val s=Secrets.get(ctx,KEY)?:return JSONObject()
-        return request(JSONObject(s),if(action=="state")"state" else "action",msg)
+        val session=JSONObject(s)
+        if(action=="info")return JSONObject().put("saved",true).put("duplex",session.optBoolean("duplex"))
+        val route=when(action){"state","publish","pulse","answer","observe"->action;else->"action"}
+        return request(session,route,msg)
     }
     fun share(ctx:Context,png:String) {
         require(png.startsWith("data:image/png;base64,")&&png.length<6000000)
@@ -92,15 +98,24 @@ class PairActivity:Activity() {
         val dialog=AlertDialog.Builder(this).setTitle("Music Island Connect")
             .setNegativeButton("Отмена"){_,_->finish()}.setOnCancelListener{finish()}
         val data=intent.dataString
-        if(data==null)dialog.setView(link).setMessage("Вставьте ссылку с доверенного компьютера.")
+        val cloud=intent.data?.getQueryParameter("cloud")?.takeIf{it.matches(Regex("[0-9]{8}"))}
+        if(cloud!=null)dialog.setMessage("Связать телефон с ПК через music.ltunblock.online? Код "+cloud.chunked(4).joinToString(" "))
+        else if(data==null)dialog.setView(link).setMessage("Вставьте ссылку с доверенного компьютера.")
         else dialog.setMessage("Подключить пульт к ПК "+runCatching{Connect.parse(data).getString("ip")}.getOrDefault("—")+"? Используйте только QR-код со своего компьютера.")
         dialog.setPositiveButton("Подключить"){_,_->
+            if(cloud!=null){
+                Prefs.of(this).edit().putString("invite",cloud).putLong("inviteUntil",System.currentTimeMillis()+180000L).apply()
+                IslandHost.command("join")
+                Toast.makeText(this,"Сверьте цифры в разделе «Устройства» на ПК и телефоне",Toast.LENGTH_LONG).show()
+                finish()
+                return@setPositiveButton
+            }
             val address=data?:link.text.toString()
             Thread{
                 val ok=runCatching{Connect.pair(this,Connect.parse(address))}.isSuccess
                 runOnUiThread{
                     Toast.makeText(this,if(ok)"Пульт подключён" else "Проверьте код, локальную сеть и доступ через брандмауэр ПК",Toast.LENGTH_LONG).show()
-                    if(ok)IslandHost.command("studio:link")
+                    if(ok)IslandHost.command("lan")
                     finish()
                 }
             }.start()

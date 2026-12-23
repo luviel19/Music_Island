@@ -1,5 +1,6 @@
 'use strict';
 const {app,screen,BrowserWindow,clipboard,nativeImage,Menu,globalShortcut}=require('electron');
+const {safeStorage}=require('electron'),fs=require('node:fs');
 const net=require('node:net'),path=require('node:path');
 function presence(){
   let socket,id='',last,ready=false,updated=0,attempt=0,target=null;
@@ -60,8 +61,25 @@ module.exports=function({handle,on,send,watch}){
     }));
   on('studio:reply',(_,id,result)=>pending.get(id)?.(result));
   on('studio:state',(_,s)=>{link.update(s);discord.tick(s)});
+  handle('studio:account',(action,value)=>{
+    const file=path.join(app.getPath('userData'),'connect.bin');
+    if(action==='clear'){fs.rmSync(file,{force:true});return true}
+    if(action==='read'&&!fs.existsSync(file))return null;
+    if(!safeStorage.isEncryptionAvailable())throw Error('Хранилище Windows недоступно');
+    if(action==='read')return safeStorage.decryptString(fs.readFileSync(file));
+    if(action==='save'&&/^[0-9a-f]{64}$/.test(value)){
+      fs.writeFileSync(file,safeStorage.encryptString(value));return true;
+    }
+    throw Error('Неверные данные подключения');
+  });
+  handle('studio:qr',code=>{
+    if(!/^\d{8}$/.test(code))throw Error('Неверный код');
+    return require('./connect').qrCode('musicisland://pair?cloud='+code);
+  });
+  handle('studio:peer',async msg=>({result:await link.ask(msg)}));
   handle('studio:connect',(action,ip)=>{
     if(action==='start')return link.start(ip);
+    if(action==='status')return link.status(ip);
     if(action==='stop')link.stop();
     if(action==='copy'&&link.status().qr)clipboard.writeText(link.status().qr.url);
     return link.status();

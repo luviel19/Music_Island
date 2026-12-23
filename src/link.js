@@ -1,16 +1,32 @@
 window.LinkUI=(()=>{
  const phone=!!window.Android,{el,field,btn,section}=MI.ui;
  const row=(...nodes)=>{const box=el('div','flex');box.append(...nodes);return box};
- const remote=(action,data)=>host.raw('studio:remote',{action,data});
- let active=false,paired=false,panel,version='',last,loading=false,refreshAt=0,config={},ip='';
+ let panel,config={},lastArt='',thumbnail='';
+ function artwork(){
+   const img=$('#cover');
+   if(!img?.naturalWidth||!T.track?.cover)return '';
+   if(lastArt!==img.src){
+     lastArt=img.src;thumbnail='';
+     try{
+       const cv=el('canvas');cv.width=cv.height=112;
+       const side=Math.min(img.naturalWidth,img.naturalHeight);
+       cv.getContext('2d').drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,112,112);
+       const src=cv.toDataURL('image/jpeg',.65);
+       if(src.length<15500)thumbnail=src;
+     }catch{}
+   }
+   return thumbnail;
+ }
  try{config=JSON.parse(localStorage.getItem('island:desktop')||'{}')}catch{}
  const current=()=>MusicLibrary.track(S.source,T.track);
  const same=t=>t&&S.source===t.source&&String(T.track?.id)===String(t.id);
  function snapshot(){
    const track=current();
-   return {track,playing:T.playing,volume:P?.caps.volume===false?null:T.volume,
+   if(track&&!track.durationMs)track.durationMs=T.dur||0;
+   return {track,playing:T.playing,liked:T.liked,canLike:!!track&&P?.caps.like!==false,canSeek:!!T.dur&&P?.caps.seek!==false,
+     ...Lyrics.page(true),art:artwork(),volume:P?.caps.volume===false?null:T.volume,
      currentMs:Math.round(P?.positionMs?.()??posNow()),words:Lyrics.current(),sing:Lyrics.sing(),style:MI.prefs(),
-     queue:(P?.localQueue?.items()||[]).slice(1).map(t=>MusicLibrary.track(S.source,t)).filter(Boolean)};
+     queue:(P?.localQueue?.items()||[]).slice(1,20).map(t=>MusicLibrary.track(S.source,t)).filter(Boolean)};
  }
  async function transfer(s){
    if(!s?.track)throw Error('Сначала запустите трек');
@@ -31,10 +47,11 @@ window.LinkUI=(()=>{
    if(!P)throw Error('Источник не выбран');
    switch(action){
     case 'toggle':await P.toggle();break;
+    case 'like':if(!T.track||P.caps.like===false)throw Error('Лайк недоступен');await toggleLike();break;
     case 'next':await userNext();break;
     case 'prev':await P.prev();break;
     case 'volume':if(P.caps.volume===false)throw Error('Громкость недоступна');setVol(data);break;
-    case 'seek':await P.seek(data);break;
+    case 'seek':if(!T.dur||P.caps.seek===false)throw Error('Перемотка недоступна');await P.seek(Math.max(0,Math.min(T.dur,data)));break;
     case 'pause':if(same(data)&&T.playing)await P.pause();break;
     case 'transfer':await transfer(data);break;
     case 'insert':if(data.source!==S.source||!P.localQueue?.insert(await MI.resolve(data)))throw Error('Выберите один источник на обоих устройствах');break;
@@ -81,95 +98,210 @@ window.LinkUI=(()=>{
    })));
    body.append(el('p','muted','Укажите ID своего приложения Discord для показа трека и исполнителя в статусе. Оставьте поле пустым, чтобы отключить.'));
  }
- function displayPc(s){
-   active=!!s.active;paired=!!s.paired;
-   const next=JSON.stringify([active,paired,!!s.qr,s.expires,s.ips]);
-   if(!panel?.isConnected||version===next)return;
-   version=next;panel.replaceChildren();
-   const text=t=>el('p','muted',t);
-   if(paired)panel.append(el('h3','','Телефон подключён'),text('Управление и передача музыки доступны в вашей сети. Сеанс завершится при выходе из Music Island.'));
-   else if(s.qr){
-     const root=el('div','pair'),canvas=el('canvas'),info=el('div');
-     const c=s.qr.cells,n=c.length;
-     canvas.width=canvas.height=(n+8)*6;const g=canvas.getContext('2d');
-     g.fillStyle='white';g.fillRect(0,0,canvas.width,canvas.height);g.fillStyle='black';
-     c.forEach((a,y)=>a.forEach((dark,x)=>{if(dark)g.fillRect((x+4)*6,(y+4)*6,6,6)}));
-     info.append(el('b','','Сканируйте камерой'),text('Подключите телефон к той же сети и откройте ссылку в Music Island. Код действует 3 минуты.'),btn('Копировать ссылку',async()=>{await host.raw('studio:connect','copy');MI.notice('Ссылка скопирована')}));
-     root.append(canvas,info);panel.append(root);
-   }else{
-     const ips=el('select');ips.style.width='100%';
-     for(const a of s.ips)ips.add(new Option(a.name+' · '+a.ip,a.ip));
-     if(s.ips.some(a=>a.ip===ip))ips.value=ip;
-     panel.append(el('h3','','Управляйте компьютером с телефона'),text('Выберите домашнюю сеть. Любой, у кого есть действующий код, сможет управлять плеером и видеть текущий трек и очередь.'));
-     if(s.ips.length)panel.append(ips,btn('Создать QR-код',async e=>{e.target.disabled=true;try{ip=ips.value;displayPc(await host.raw('studio:connect','start',ip))}finally{e.target.disabled=false}},'main-button'));
-     else panel.append(text('Подключитесь к локальной сети для создания кода.'));
-   }
-   if(active)panel.append(btn('Отключить Connect',async()=>displayPc(await host.raw('studio:connect','stop')),'main-button'));
+ const here=phone?'Телефон':'Компьютер',there=phone?'Компьютер':'Телефон';
+ const destination=phone?'на ПК':'на телефоне';
+ const icon=name=>'<svg aria-hidden="true"><use href="#i-'+name+'"></use></svg>';
+ const entry=$('#toDevices');
+ const shown=()=>panel?.isConnected&&island.dataset.state==='studio'&&MI.tab==='link';
+ const watching=()=>!!(shown()||MI.remoteStage())&&!window.miIdle&&!document.hidden;
+ const link=createIslandLink({phone,raw:host.raw,execute,snapshot,watch:watching,render:draw,notify:MI.notice});
+ const ui=link.ui;
+ const position=s=>s?Math.min(s.track?.durationMs||86400000,(s.currentMs||0)+(s.playing&&s.at?Math.min(4500,Date.now()-s.at):0)):0;
+ let local=false,version='',lastLegacy=0,nextLook=0,display,changing=false;
+ const text=t=>el('p','muted',t);
+ const label=(title,fn,cls)=>btn(title,async e=>{
+   const b=e.currentTarget;
+   if(b.disabled)return;
+   b.disabled=true;
+   try{await fn()}finally{b.disabled=false}
+ },cls);
+ function square(cells){
+   const canvas=el('canvas','pair-qr'),n=cells.length;
+   canvas.width=canvas.height=(n+8)*6;const g=canvas.getContext('2d');
+   g.fillStyle='white';g.fillRect(0,0,canvas.width,canvas.height);g.fillStyle='black';
+   cells.forEach((a,y)=>a.forEach((dark,x)=>{if(dark)g.fillRect((x+4)*6,(y+4)*6,6,6)}));return canvas;
  }
- async function send(action,data){
-   const answer=await remote(action,data);
-   if(answer.result!=='ok')throw Error(answer.result||'Команда не выполнена');
- }
- function displayPhone(s){
-   if(!panel?.isConnected)return;
-   paired=!!s?.track||!!s?.style;last=s;
-   const next=paired?JSON.stringify([s.track,s.queue,s.volume===null]):'offline';
-   if(version!==next){
-     version=next;panel.replaceChildren();
-     if(!paired){
-       panel.append(el('h3','','Подключить этот телефон'),el('p','muted','Откройте ••• → Connect на ПК. Сканируйте QR-код системной камерой или вставьте ссылку, скопированную на компьютере.'),btn('Ввести ссылку',()=>bridge.send('mi:pair'),'main-button'));
+ function pairing(){
+   const cloud=ui.mode==='cloud';
+   if(ui.phase==='idle'){
+     panel.append(row(...[['cloud','Через интернет'],['lan','По Wi-Fi']].map(([m,title])=>btn(title,()=>link.mode(m),'pill'+(ui.mode===m?' selected':'')))));
+     if(cloud){
+       panel.append(el('h3','pair-title',phone?'Связать с компьютером':'Связать с телефоном'));
+       if(phone){
+         const code=field('8 цифр с компьютера');code.inputMode='numeric';code.autocomplete='off';code.maxLength=9;
+         code.classList.add('digits');
+         const connect=label('Далее',()=>link.invite(code.value.replace(/\s/g,'')));
+         code.oninput=()=>{code.value=code.value.replace(/\D/g,'').slice(0,8)};
+         code.onkeydown=e=>{if(e.key==='Enter')connect.click()};
+         panel.append(text('На ПК нажми значок устройств → «Показать код». Отсканируй QR камерой или введи цифры.'),row(code,connect));
+       }else{
+         panel.append(text('Открой пульт на телефоне. Сможешь переключать музыку на обоих устройствах из разных сетей.'),label('Показать код',()=>link.invite(),'main-button'));
+       }
+       panel.append(el('small','endpoint','music.ltunblock.online'));
      }else{
-       const block=el('div','remote'),line=el('p'),play=btn('',()=>send('toggle')),seek=el('input');
-       line.id='pcLine';play.id='pcPlay';seek.type='range';seek.min=0;seek.max=1000;seek.id='pcSeek';
-       seek.onchange=()=>send('seek',seek.value/1000*last.track.durationMs).catch(e=>MI.notice(e.message));
-       block.append(el('small','','ИГРАЕТ НА ПК'),el('h3','',s.track?.title||'Пауза'),el('span','',s.track?.artists),line);
-       if(s.track?.durationMs)block.append(seek);
-       block.append(row(btn('Назад',()=>send('prev')),play,btn('Дальше',()=>send('next'))));
-       if(s.volume!=null)block.append(row(btn('−',()=>send('volume',last.volume-.06)),el('span','pcVol'),btn('+',()=>send('volume',last.volume+.06))));
-       panel.append(block);
-       section(panel,'Продолжить с этого момента');
-       panel.append(row(btn('На телефоне',async()=>{const t=last;await transfer(t);await send('pause',t.track);MI.notice('Играет на телефоне')}),btn('На компьютере',async()=>{
-         const snap=snapshot();if(!snap.track)throw Error('Выберите трек на телефоне');
-         await send('transfer',snap);if(T.playing&&same(snap.track))await P.pause();MI.notice('Играет на ПК');
-       })));
-       section(panel,'Очередь на ПК');
-       panel.append(btn('Добавить текущий трек телефона',async()=>{const t=current();if(!t)throw Error('Сначала выберите трек');await send('insert',t);MI.notice('Трек добавлен следующим')}));
-       for(const [i,t] of (s.queue||[]).entries())panel.append(el('p','muted',(i+1)+'   '+t.title+' · '+t.artists));
-       section(panel,'Тема, мини-режим, спектр и эквалайзер');
-       panel.append(row(btn('Взять с ПК',()=>{MI.setPrefs(last.style);MI.notice('Настройки применены')}),btn('Отправить на ПК',async()=>{await send('style',MI.prefs());MI.notice('Настройки отправлены')})));
+       section(panel,'Одна локальная сеть');
+       if(phone)panel.append(text('На ПК выбери «По Wi-Fi» и создай QR. Сканируй системной камерой или вставь ссылку.'),btn('Ввести ссылку',()=>bridge.send('mi:pair'),'main-button'));
+       else if(ui.ips.length){
+         const select=el('select');select.style.width='100%';
+         for(const a of ui.ips)select.add(new Option(a.name+' · '+a.ip,a.ip));
+         panel.append(select,label('Создать QR для Wi-Fi',()=>link.local(select.value),'main-button'));
+       }else panel.append(text('Нет доступных локальных сетей. Проверь подключение ПК.'));
      }
-     if(s?.saved||paired)panel.append(btn('Забыть подключение',async()=>{await remote('forget');displayPhone(null)},'main-button'));
+   }else if(ui.phase==='loading')panel.append(text('Соединяемся с сервером…'));
+   else if(ui.phase==='waiting'){
+     const block=el('div','pair'),info=el('div');
+     if(ui.qr?.cells)block.append(square(ui.qr.cells));
+     info.append(el('b','','Сканируй камерой'));
+     if(cloud)info.append(text('Или введи в пульте телефона'),el('strong','pair-code',ui.code.slice(0,4)+' '+ui.code.slice(4)));
+     else info.append(text('Телефон должен быть в той же сети.'),btn('Копировать ссылку',async()=>{await host.raw('studio:connect','copy');MI.notice('Скопировано')}));
+     info.append(el('p','muted countdown'));block.append(info);panel.append(block);
+   }else if(ui.phase==='confirm'){
+     const card=el('div','pair-confirm');
+     card.append(el('b','','Сверь цифры на двух экранах'),el('strong','pair-code',ui.proof),
+       text(phone?'Подтверди подключение на компьютере.':'Разрешай управление только при совпадении цифр.'));
+     if(!phone)card.append(label('Цифры совпадают · Подключить',()=>link.approve(),'main-button'));
+     panel.append(card);
    }
-   if(!paired)return;
-   const line=$('#pcLine');
-   if(s.sing?.words?.length){
-     if(line.dataset.words!==s.words){
-       line.replaceChildren(...s.sing.words.map(w=>el('span','',w.text+' ')));
-       line.dataset.words=s.words;
-     }
-     const now=s.currentMs;
-     let cursor=-1;
-     s.sing.words.forEach((w,i)=>{if(w.t<=now)cursor=i});
-     [...line.children].forEach((w,i)=>w.classList.toggle('now',i===cursor));
-   }else{delete line.dataset.words;line.textContent=s.words||fmt(s.currentMs/1000)}
-   $('#pcPlay').textContent=s.playing?'Пауза':'Играть';
-   if($('#pcSeek')&&!$('#pcSeek').matches(':active'))$('#pcSeek').value=1000*s.currentMs/s.track.durationMs;
-   if($('.pcVol'))$('.pcVol').textContent='Громкость '+Math.round(s.volume*100)+'%';
+   if(['waiting','confirm'].includes(ui.phase))panel.append(label('Отменить',()=>link.forget(),'cancel-pair'));
+   if(ui.error)panel.append(text(ui.error));
  }
- async function poll(){
-   const visible=panel?.isConnected&&island.dataset.state==='studio'&&MI.tab==='link';
-   if(!phone&&P&&(active||config.id))bridge.send('studio:state',snapshot());
-   if(loading||Date.now()<refreshAt||(!visible&&(phone||!active)))return;
-   loading=true;
+ async function move(toLocal){
+   if(changing)return;
+   changing=true;
    try{
-     if(phone)displayPhone(await remote('state'));
-     else {displayPc(await host.raw('studio:connect','status'));refreshAt=Date.now()+650}
-   }catch(e){if(phone)displayPhone({saved:true});else MI.notice(e.message);refreshAt=Date.now()+2200}
-   finally{loading=false}
+     if(toLocal){
+       const s=ui.peer;
+       if(!s?.track)throw Error('Выбери песню на другом устройстве');
+       await transfer({...s,currentMs:position(s)});
+       await link.run('pause',s.track);
+     }else{
+       const s=snapshot();
+       if(!s.track)throw Error('Выбери песню здесь');
+       await link.run('transfer',s);
+       if(T.playing&&same(s.track))await P.pause();
+     }
+     local=toLocal;version='';draw();MI.notice('Воспроизведение перенесено');
+   }finally{changing=false}
  }
+ function update(){
+   if(!display||!shown())return;
+   const s=local?snapshot():ui.peer;
+   if(!s)return;
+   const {title,artist,line,art,play,like,vol,seek,now,end}=display;
+   const text=(node,v)=>{if(node.textContent!==v)node.textContent=v};
+   text(title,s.track?.title||'Выбери трек');text(artist,s.track?.artists||'Открой плеер на устройстве');
+   text(line,s.words||'Открыть караоке');
+   if(s.art!==display.cover){display.cover=s.art;setCover(art,s.art)}
+   if(display.playing!==s.playing){
+     display.playing=s.playing;play.innerHTML=icon(s.playing?'pause':'play');play.ariaLabel=s.playing?'Пауза':'Играть';
+   }
+   like.classList.toggle('on',!!s.liked);like.hidden=!s.canLike;
+   const pos=position(s),duration=s.track?.durationMs||0;
+   if(!seek.matches(':active'))seek.value=duration?1000*pos/duration:0;
+   text(now,fmt(pos/1000));text(end,fmt(duration/1000));
+   seek.disabled=!duration||s.canSeek===false;
+   display.volume.hidden=s.volume==null;
+   if(!vol.matches(':active'))vol.value=Math.round(100*(s.volume||0));
+ }
+ function remotePanel(){
+   const names=el('div','device-switch');
+   for(const [name,isLocal] of [[here,true],[there,false]]){
+     const b=btn('',()=>{local=isLocal;draw()},local===isLocal?'selected':'');
+     b.setAttribute('aria-pressed',String(local===isLocal));
+     b.append(el('i',isLocal||ui.online?'here':'away'),el('b','',name),el('small','',isLocal?'Здесь':ui.online?'В сети':'Не в сети'));
+     names.append(b);
+   }
+   panel.append(names);
+   const other=ui.peer;
+   if(!local&&(!ui.online||!other)){
+     panel.append(el('h3','pair-title',ui.online?'Получаю трек…':there+' не в сети'),text(ui.error||'Открой Music Island на другом устройстве. После подключения пульт появится здесь.'),btn('Проверить связь',()=>link.retry()));
+   }else{
+     const s=local?snapshot():other;
+     const act=(action,data)=>local?execute({action,data}):link.run(action,data);
+     const block=el('div','deck'),details=el('div','deck-track'),meta=el('div'),art=el('img'),title=el('b'),artist=el('small');
+     art.alt='';meta.append(title,artist);
+     const control=(name,glyph,action)=>{
+       const b=label('',()=>act(action),'device-key '+action);
+       b.ariaLabel=name;b.title=name;b.innerHTML=icon(glyph);return b;
+     };
+     const like=control('Нравится','heart','like'),play=control('Пауза','pause','toggle');
+     details.append(art,meta,like);
+     const controls=el('div','remote-transport');
+     controls.append(control('Предыдущий трек','next','prev'),play,control('Следующий трек','next','next'));
+     const range=(name,max,fn)=>{
+       const i=el('input');i.type='range';i.ariaLabel=name;i.min=0;i.max=max;
+       i.onchange=()=>Promise.resolve(fn(Number(i.value)/max)).catch(e=>MI.notice(e.message));return i;
+     };
+     const now=el('small'),end=el('small');
+     const seek=range('Перемотка',1000,n=>act('seek',n*((local?T.track:ui.peer?.track)?.durationMs||0)));
+     const vol=range('Громкость',100,n=>act('volume',n));
+     const volume=el('label','device-volume');volume.innerHTML=icon('vol');volume.append(vol);
+     const line=btn('',()=>MI.immersive({sing:true,remote:!local}),'pc-line');
+     const times=el('div','deck-time');times.append(now,seek,end);
+     block.append(details,times,controls,volume,line);panel.append(block);
+     display={title,artist,line,art,play,like,vol,seek,now,end,volume};
+     update();
+     if(ui.online&&other){
+       section(panel,'Перенос музыки');
+       const can=t=>t&&MusicLibrary.sources.includes(t.source);
+       const transfers=row();
+       if(can(other.track))transfers.append(label('Продолжить здесь',()=>move(true)));
+       if(can(current()))transfers.append(label('Продолжить '+destination,()=>move(false)));
+       if(transfers.childNodes.length)panel.append(transfers);
+       else panel.append(text('Перенос доступен в Яндекс Музыке, SoundCloud и YouTube.'));
+       if(!local){
+         section(panel,'Далее '+destination);
+         if(can(current())&&other.track?.source===S.source)panel.append(label('Добавить мой трек следующим',async()=>{await link.run('insert',current());MI.notice('Трек добавлен')}));
+         for(const [i,t] of (s.queue||[]).entries())panel.append(text((i+1)+'   '+t.title+' · '+t.artists));
+         if(!s.queue?.length)panel.append(text('Нет доступной очереди'));
+       }
+       section(panel,'Стиль и эквалайзер');
+       panel.append(row(btn('Применить здесь',()=>{MI.setPrefs(other.style);MI.notice('Настройки применены')}),label('Отправить '+destination,async()=>{await link.run('style',MI.prefs());MI.notice('Настройки отправлены')})));
+     }
+   }
+   section(panel,ui.mode==='cloud'?'Через интернет':'По Wi-Fi');
+   const bye=btn('Разорвать связь',async()=>{
+     if(!bye.dataset.confirm){bye.dataset.confirm='1';bye.textContent='Подтвердить отключение';return}
+     await link.forget();
+   });
+   panel.append(bye);
+   if(ui.error)panel.append(btn('Забыть на этом устройстве',()=>link.forget(true)));
+ }
+ function draw(){
+   entry.classList.toggle('linked',ui.online);entry.classList.toggle('request',ui.phase==='confirm');
+   entry.dataset.tip=ui.online?'Управлять · '+there:'Устройства и пульт';
+   if(!shown())return;
+   const sig=JSON.stringify([ui.mode,ui.phase,ui.online,!!ui.peer,ui.error,ui.qr?.url,ui.code,ui.proof,ui.mode==='lan'?ui.ips:null,local,
+     ui.peer?.track?.id,ui.peer?.queue?.map(t=>t.id),ui.phase==='paired'?T.track?.id:null]);
+   if(version!==sig){
+     const top=version?panel.scrollTop:0;
+     version=sig;display=null;panel.replaceChildren();
+     if(ui.phase==='paired')remotePanel();else pairing();
+     panel.scrollTop=top;
+   }
+   const countdown=$('.countdown',panel);
+   if(countdown)countdown.textContent='Осталось '+fmt(Math.max(0,Math.ceil((ui.until-Date.now())/1000)));
+   update();
+ }
+ entry.onclick=()=>MI.open('link');
  if(!phone)desktop();
- setInterval(poll,phone?350:240);
- return {controls,desktop,lyricMode:()=>!phone&&active,render(root){
-   panel=root;version='';refreshAt=0;root.append(el('p','muted','Проверяем подключение…'));poll();
- }};
+ void link.init();
+ function loop(){
+   try{
+     link.step();
+     const now=Date.now();
+     if(!phone&&P&&(link.activeLan()||config.id)&&now>lastLegacy){
+       lastLegacy=now+(link.activeLan()&&link.observing()?650:3200);
+       bridge.send('studio:state',snapshot());
+     }
+     if(watching()&&now>nextLook){nextLook=now+380;draw()}
+   }finally{setTimeout(loop,link.fast()?235:1150)}
+ }
+ loop();
+ return {controls,desktop,peer:()=>ui.online?ui.peer:null,position,
+   send:link.run,lyricMode:()=>link.observing()||(!phone&&link.activeLan()),
+   pairEvent:async name=>{try{if(name==='lan'){await link.refresh();MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
+   render(root){panel=root;version='';local=false;draw();link.step()}
+ };
+
 })();

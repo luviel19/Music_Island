@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         pages[2].addView(playerCard())
         pages[2].addView(card().apply {
             addView(presetButton("Большой плеер"){IslandHost.command("full")})
-            addView(presetButton("Music Island Connect"){IslandHost.command("studio:link")})
+            addView(presetButton("Устройства и пульт"){IslandHost.command("studio:link")})
             addView(presetButton("Узнать песню рядом"){startActivity(android.content.Intent(this@MainActivity,SongActivity::class.java))})
             addView(presetButton("Мои итоги"){IslandHost.command("stats")})
         })

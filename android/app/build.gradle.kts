@@ -21,7 +21,7 @@ val syncWeb by tasks.registering(Sync::class) {
         index.writeText(
             index.readText(Charsets.UTF_8).lines().filter { !it.contains("providers/sp.js") }.joinToString("\n")
                 .replace("frame-src http://localhost:*;", "frame-src 'self';")
-                .replace("img-src https: data:;", "img-src https: data:; connect-src https://*.sndcdn.com https://*.soundcloud.cloud https://*.soundcloud.com https://api.music.yandex.net;"),
+                .replace("connect-src 'self' https://music.ltunblock.online;", "connect-src 'self' https://music.ltunblock.online https://*.sndcdn.com https://*.soundcloud.cloud https://*.soundcloud.com https://api.music.yandex.net;"),
             Charsets.UTF_8,
         )
         // очередь Яндекс Музыки для предзагрузки следующих треков (только в Android-сборке)
@@ -40,8 +40,8 @@ android {
         applicationId = "com.luviel.musicisland"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.3.0"
+        versionCode = 8
+        versionName = "0.3.1"
     }
     // При изолированной сборке используем имеющуюся локальную подпись для обновления.
     providers.gradleProperty("localDebugKey").orNull?.let { key ->

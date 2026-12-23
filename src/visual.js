@@ -37,6 +37,7 @@
     setInterval(function () {
       var now = performance.now();
       Object.keys(items).forEach(function (id) {
+        if (window.Android && (document.hidden || window.miIdle || (id==='cTitle' ? isl.dataset.state!=='compact' : isl.dataset.state!=='expanded'))) return;
         var el = document.getElementById(id), s = items[id];
         if (!el || !el.offsetParent) return;
         if (id === 'cTitle' && isl.dataset.state === 'compact' && isl.classList.contains('mini-line')) {

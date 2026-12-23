@@ -80,10 +80,14 @@ const Lyrics = (() => {
     island.classList.toggle('mini-line', active);
     if (!S.open) syncBox();
   }
+  let renderedWords;
   function prepareWords() {
     const row = data?.lines[cur];
     words = row?.s ? IslandFeatures.words(row, data.lines[cur + 1]?.t || T.dur) : [];
     highlight = -1;
+  }
+  function renderWords(){
+    renderedWords=words;
     strip.replaceChildren(...words.map(({ text }) => {
       const span = document.createElement('span');
       span.textContent = text;
@@ -97,6 +101,7 @@ const Lyrics = (() => {
     const active = index >= 0 && pos - words[words.length - 1].t < 3200;
     setMini(active);
     if (!active || S.open || island.classList.contains('next-up')) { highlight = -1; return; }
+    if(renderedWords!==words)renderWords();
     if (index === highlight) return;
     highlight = index;
     [...strip.children].forEach((el, i) => {
@@ -113,6 +118,7 @@ const Lyrics = (() => {
     for (const span of strip.children) span.style.opacity = span.offsetLeft + span.offsetWidth <= edge + 1 || span === word ? '1' : '0';
   }
   function tick() {
+    if (window.Android && (document.hidden||window.miIdle) && !window.LinkUI?.lyricMode()) return;
     const miniOn = !!S.settings.miniLyrics;
     if (miniButton.classList.contains('on') !== miniOn) miniButton.classList.toggle('on', miniOn);
     if (!miniOn) { setMini(false); highlight = -1; }
@@ -121,17 +127,17 @@ const Lyrics = (() => {
     if (id !== key) { setMini(false); load(); return; }
     if (!data?.synced) { setMini(false); return; }
     const pos = P?.positionMs?.() ?? posNow();
-    let i = -1;
-    for (let k = 0; k < data.lines.length; k++) { if (data.lines[k].t <= pos) i = k; else break; }
+    let i = cur>=0 && data.lines[cur]?.t<=pos ? cur : -1;
+    while(i+1<data.lines.length && data.lines[i+1].t<=pos)i++;
     if (i !== cur) {
       cur = i;
-      if (off === 0) render();
+      if (off === 0 && visible()) render();
       prepareWords();
     }
     if (miniOn) follow(pos);
   }
   new ResizeObserver(() => { highlight = -1; }).observe(mini);
-  setInterval(tick, 75);
+  setInterval(tick, window.Android?105:75);
   miniButton.onclick = guard(async () => {
     await host.setSetting({ miniLyrics: !S.settings.miniLyrics });
     tick();
@@ -141,9 +147,9 @@ const Lyrics = (() => {
   function toggle() {
     const on = S.sub !== 'karaoke';
     setSub(on ? 'karaoke' : 'expanded');
-    if (on) tick();
+    if (on) { tick(); if(data?.synced)render(); }
   }
-  btn.onclick = toggle;
+  btn.onclick = () => window.Android&&window.MI ? MI.immersive({sing:true}) : toggle();
 
   // колесо мыши листает слова (и над раскрытым при наведении островом тоже): у текста с метками времени центральная
   // строка меняется, клик по ней перематывает песню; обычный текст просто прокручивается
@@ -175,5 +181,11 @@ const Lyrics = (() => {
   });
   document.addEventListener('mouseleave', () => { clearTimeout(peekT); peekT = setTimeout(() => setPeek(false), 250); });
   new MutationObserver(() => { if (!visible()) setPeek(false); }).observe(island, { attributes: true, attributeFilter: ['data-state'] });
-  return { toggle, sing:()=>key===trackKey()&&data?.synced&&cur>=0?{words:words.slice(0,80)}:null, current: () => key === trackKey() && data?.synced ? line(cur) : '' };
+  function page(remote=false) {
+    if(!data||key!==trackKey())return {lines:[],synced:false,empty:key===trackKey()?body.textContent:'Ищем текст…'};
+    const start=remote&&data.synced?Math.max(0,Math.floor(cur/8)*8-8):0;
+    return {synced:!!data.synced,lines:remote?data.lines.slice(start,start+23).map(({s,t})=>({s,t})):data.lines,
+      sing:data.synced&&cur>=0?{words}:null,words:line(cur)};
+  }
+  return { toggle, page, sing:()=>key===trackKey()&&data?.synced&&cur>=0?{words:words.slice(0,80)}:null, current: () => key === trackKey() && data?.synced ? line(cur) : '' };
 })();

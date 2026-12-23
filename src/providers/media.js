@@ -4,10 +4,12 @@ Providers.register((() => {
   let host = null, active = false, timer = null, busy = false;
   let key = null, hold = 0, idle = false, lastCover = '';
 
-  async function poll() {
+  let artwork = '', image = '';
+  async function poll(forced = false) {
     if (busy || !active) return;
+    if (window.Android && !forced && (window.miIdle || document.hidden) && !window.LinkUI?.lyricMode()) return;
     busy = true;
-    try { apply(await host.call('media:state')); } catch (e) { host.flash(e.message); } finally { busy = false; }
+    try { apply(await (window.Android ? host.call('media:state', artwork) : host.call('media:state'))); } catch (e) { host.flash(e.message); } finally { busy = false; }
   }
 
   function apply(st) {
@@ -22,8 +24,11 @@ Providers.register((() => {
     }
     idle = false;
     const k = `${st.app}|${st.title}|${st.artist}`;
-    const cover = st.cover || st.appIcon || ''; // нет обложки — значок приложения
-    const sig = `${cover.length}|${st.appName}`;
+    if (st.artwork && st.artwork !== artwork) {
+      artwork = st.artwork; image = st.cover || '';
+    }
+    const cover = st.artwork ? image : st.cover || st.appIcon || ''; // нет обложки — значок приложения
+    const sig = `${st.artwork || cover.length}|${st.appName}`;
     if (k !== key || sig !== lastCover) {
       key = k; lastCover = sig;
       host.setTrack({
@@ -37,7 +42,7 @@ Providers.register((() => {
 
   const cmd = async (type, value) => {
     await host.call('media:cmd', { type, value });
-    setTimeout(poll, 250);
+    setTimeout(() => poll(true), 250);
   };
 
   return {
@@ -58,7 +63,7 @@ Providers.register((() => {
       return 'ok';
     },
     stop() {
-      active = false; clearInterval(timer);
+      active = false; clearInterval(timer); artwork = image = '';
       host?.call('media:stop').catch(() => {});
     },
 

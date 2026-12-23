@@ -1,0 +1,39 @@
+name: music-island
+services:
+  connect:
+    image: ghcr.io/luviel19/music-island-connect:latest
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      TRUST_PROXY: "1"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - connect-data:/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - connect
+volumes:
+  connect-data:
+  caddy-data:
+  caddy-config:

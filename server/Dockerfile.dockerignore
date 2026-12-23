@@ -1,0 +1,8 @@
+**
+!server/
+!server/relay.js
+!server/Dockerfile
+!src/
+!src/connect-protocol.js
+!desktop/
+!desktop/room.js

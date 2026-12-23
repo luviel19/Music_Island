@@ -55,6 +55,8 @@ Music Island is a small always-on-top «island» in the spirit of Apple's Dynami
 | 📜 **Queue and track card** | Browse upcoming tracks, open details, like songs (where the service supports it) |
 | 🎧 **Controls** | Customize double-clicks, edge snapping and pause on headphone disconnect in the tray. See the next song eight seconds before the switch when a queue is available |
 | ✨ **Motion** | Palette crossfades, a brief expansion on likes and a bass-reactive rim for Yandex Music and SoundCloud |
+| 📱 **PC and Android remote** | Select a device in the remote panel to control playback in either direction. Pair over local Wi-Fi or [deploy Connect](server/README.ru.md) at music.ltunblock.online to connect across networks. |
+| 🎶 **Phone karaoke** | Open the lyric line on the remote or tap the microphone for local playback. Tap a synced line to seek or use Aa to change the font size. |
 | 🎙 **Mini karaoke** | Enable in the tray or from karaoke. Synced lyrics come from LRCLIB. Word timing is estimated when only line timestamps are available |
 | 🎤 **Karaoke lyrics** | A panel under the island with the song lyrics, the current line is highlighted in time with the track (lyrics come from the open LRCLIB database) |
 | ⌨️ **Media keys and tray** | Global media keys, tray menu, autostart with Windows |
