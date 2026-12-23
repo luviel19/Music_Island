@@ -8,7 +8,9 @@ $tmp = Join-Path $env:TEMP "wv2sdk-$ver"
 if (-not (Test-Path "$tmp\lib")) {
     New-Item -ItemType Directory -Force $tmp | Out-Null
     Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$ver/microsoft.web.webview2.$ver.nupkg" -OutFile "$tmp\p.zip"
-    Expand-Archive "$tmp\p.zip" $tmp -Force
+    # Windows PowerShell 5.1 supports the two-argument .NET Framework overload.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory("$tmp\p.zip", $tmp)
 }
 New-Item -ItemType Directory -Force $out | Out-Null
 $lib = "$tmp\lib\net462"
