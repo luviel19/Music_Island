@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; media-src https: blob:; frame-src http://localhost:*; style-src 'self' 'unsafe-inline'">
 <title>Island</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
 </head>
 <body>
 
@@ -45,15 +46,26 @@
 <div id="stage">
   <div id="island" data-state="compact">
 
-    <div class="glow"></div>
+    <div class="glow" aria-hidden="true"></div>
+    <div class="artwork" aria-hidden="true"><img alt=""><img alt=""></div>
+    <div class="ambience"></div>
+    <div class="bass-edge" aria-hidden="true"></div>
+    <div class="intro" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <span class="upd-dot" id="updDot"></span>
     <button class="upd-chip" id="updChip">Обновление</button>
     <canvas class="bgeq" id="bgeq" width="460" height="198"></canvas>
 
+    <div class="volume-pill"><small></small><svg><use href="#i-vol"/></svg><input id="quickVolume" aria-label="Громкость" type="range" min="0" max="100"><b></b></div>
+    <section class="layer l-studio" id="studio"></section>
+    <section class="layer l-stage" id="immersive"></section>
     <!-- компактный вид -->
     <section class="layer l-compact">
       <img class="cover-s" alt="">
-      <span class="c-title" id="cTitle">Моя волна</span>
+      <div class="compact-text">
+        <span class="c-title" id="cTitle">Моя волна</span>
+        <div id="miniLine"><div id="miniWords"></div></div>
+      </div>
+      <div class="upcoming"><img alt=""><div><small></small><strong></strong></div></div>
       <canvas class="eq" id="eq"></canvas>
     </section>
 
@@ -65,6 +77,7 @@
           <div class="title" id="title">—</div>
           <div class="artist" id="artist">&nbsp;</div>
           <div class="artist" id="playbackStatus" role="status" hidden></div>
+          <div class="upcoming"><img alt=""><div><small></small><strong></strong></div></div>
         </div>
         <button class="ib klr" id="toLyrics" data-tip="Караоке"><svg><use href="#i-mic"/></svg></button>
         <button class="ib like" id="dislike" data-tip="Не нравится" style="display:none"><svg><use href="#i-dislike"/></svg></button>
@@ -98,6 +111,7 @@
           <button class="ib" id="toSearch" data-tip="Поиск"><svg><use href="#i-search"/></svg></button>
           <button class="ib" id="toQueue" data-tip="Очередь"><svg><use href="#i-list"/></svg></button>
           <button class="ib" id="toInfo" data-tip="Подробности"><svg><use href="#i-info"/></svg></button>
+          <button class="ib" id="toStudio" data-tip="Настройки и статистика" aria-label="Настройки и статистика"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
           <button class="ib" id="pin" data-tip="Поверх всех окон"><svg><use href="#i-pin"/></svg></button>
         </div>
       </div>
@@ -105,6 +119,7 @@
 
     <!-- караоке: большое окно со словами, сверху остаётся свёрнутый остров -->
     <section class="layer l-karaoke">
+      <button id="miniToggle" class="ib" data-tip="Мини-караоке" aria-label="Мини-караоке"><svg><use href="#i-mic"/></svg></button>
       <button class="ib back" data-back data-tip="Назад"><svg><use href="#i-back"/></svg></button>
       <div class="lw" id="lyrWin"><div class="p"></div><div class="c"></div><div class="n"></div><div class="n n2"></div></div>
       <div class="lyr-body" id="lyrBody"></div>
@@ -225,6 +240,7 @@
 </div>
 
 <script src="audio-fx.js"></script>
+<script src="library.js"></script>
 <script src="providers/registry.js"></script>
 <script src="providers/queue.js"></script>
 <script src="providers/ym.js"></script>
@@ -232,9 +248,15 @@
 <script src="providers/yt.js"></script>
 <script src="providers/sp.js"></script>
 <script src="providers/media.js"></script>
+<script src="palette.js"></script>
+<script src="island-features.js"></script>
+<script src="drag-motion.js"></script>
 <script src="app.js"></script>
 <script src="search.js"></script>
 <script src="visual.js"></script>
 <script src="lyrics.js"></script>
+<script src="art.js"></script>
+<script src="studio.js"></script>
+<script src="link.js"></script>
 </body>
 </html>

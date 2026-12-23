@@ -55,9 +55,10 @@ const Lyrics = (() => {
     if (l && l.t != null) { try { P.seek?.(l.t); } catch { /* ignore */ } }
   }
 
+  const trackKey = () => T.track ? JSON.stringify([S.source, T.track.id, T.track.title, T.track.artists]) : '';
   async function load() {
     const t = T.track;
-    key = t ? String(t.id) : '';
+    key = trackKey();
     const my = ++seq;
     if (!t) { note('Сейчас ничего не играет'); return; }
     note('Ищем текст…');
@@ -71,24 +72,76 @@ const Lyrics = (() => {
     }
   }
 
+  const mini = $('#miniLine'), strip = $('#miniWords'), miniButton = $('#miniToggle');
+  let words = [], highlight = -1;
+  function setMini(show) {
+    const active = show && !!S.settings.miniLyrics && !!T.track;
+    if (island.classList.contains('mini-line') === active) return;
+    island.classList.toggle('mini-line', active);
+    if (!S.open) syncBox();
+  }
+  function prepareWords() {
+    const row = data?.lines[cur];
+    words = row?.s ? IslandFeatures.words(row, data.lines[cur + 1]?.t || T.dur) : [];
+    highlight = -1;
+    strip.replaceChildren(...words.map(({ text }) => {
+      const span = document.createElement('span');
+      span.textContent = text;
+      return span;
+    }));
+    strip.style.transform = '';
+  }
+  function follow(pos) {
+    let index = -1;
+    while (index + 1 < words.length && words[index + 1].t <= pos) index++;
+    const active = index >= 0 && pos - words[words.length - 1].t < 3200;
+    setMini(active);
+    if (!active || S.open || island.classList.contains('next-up')) { highlight = -1; return; }
+    if (index === highlight) return;
+    highlight = index;
+    [...strip.children].forEach((el, i) => {
+      el.classList.toggle('sung', i < index);
+      el.classList.toggle('now', i === index);
+    });
+    const word = strip.children[index];
+    // Сдвигаем строку целыми словами. При раскрывании ширина ещё меняется.
+    const width = mini.clientWidth;
+    let first = index;
+    while (first > 0 && word.offsetLeft + word.offsetWidth - strip.children[first - 1].offsetLeft <= width - 2) first--;
+    strip.style.transform = 'translateX(-' + strip.children[first].offsetLeft + 'px)';
+    const edge = strip.children[first].offsetLeft + width;
+    for (const span of strip.children) span.style.opacity = span.offsetLeft + span.offsetWidth <= edge + 1 || span === word ? '1' : '0';
+  }
   function tick() {
-    if (!visible()) return;
-    const id = T.track ? String(T.track.id) : '';
-    if (id !== key) { load(); return; }
-    if (!data?.synced) return;
-    const pos = P?.positionMs?.() ?? (posNow() + 200);
+    const miniOn = !!S.settings.miniLyrics;
+    if (miniButton.classList.contains('on') !== miniOn) miniButton.classList.toggle('on', miniOn);
+    if (!miniOn) { setMini(false); highlight = -1; }
+    if (!visible() && !miniOn && !window.MI?.needsLyrics()) return;
+    const id = trackKey();
+    if (id !== key) { setMini(false); load(); return; }
+    if (!data?.synced) { setMini(false); return; }
+    const pos = P?.positionMs?.() ?? posNow();
     let i = -1;
     for (let k = 0; k < data.lines.length; k++) { if (data.lines[k].t <= pos) i = k; else break; }
-    if (i === cur) return;
-    cur = i;
-    if (off === 0) render(); // пока текст листают вручную, окно не прыгает за песней
+    if (i !== cur) {
+      cur = i;
+      if (off === 0) render();
+      prepareWords();
+    }
+    if (miniOn) follow(pos);
   }
-  setInterval(tick, 200);
+  new ResizeObserver(() => { highlight = -1; }).observe(mini);
+  setInterval(tick, 75);
+  miniButton.onclick = guard(async () => {
+    await host.setSetting({ miniLyrics: !S.settings.miniLyrics });
+    tick();
+    if (S.settings.miniLyrics) setOpen(false);
+  });
 
   function toggle() {
     const on = S.sub !== 'karaoke';
     setSub(on ? 'karaoke' : 'expanded');
-    if (on) { key = ''; tick(); }
+    if (on) tick();
   }
   btn.onclick = toggle;
 
@@ -122,5 +175,5 @@ const Lyrics = (() => {
   });
   document.addEventListener('mouseleave', () => { clearTimeout(peekT); peekT = setTimeout(() => setPeek(false), 250); });
   new MutationObserver(() => { if (!visible()) setPeek(false); }).observe(island, { attributes: true, attributeFilter: ['data-state'] });
-  return { toggle };
+  return { toggle, sing:()=>key===trackKey()&&data?.synced&&cur>=0?{words:words.slice(0,80)}:null, current: () => key === trackKey() && data?.synced ? line(cur) : '' };
 })();

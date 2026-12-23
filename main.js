@@ -7,6 +7,12 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const security = require('./security');
 const lyrics = require('./lyrics');
+const { snap } = require('./src/island-features');
+const doubleClickActions = {
+  toggle: 'Пауза / воспроизведение', next: 'Следующий трек', prev: 'Предыдущий трек',
+  like: 'Лайк', mini: 'Мини-караоке', queue: 'Очередь', none: 'Нет действия',
+};
+
 
 const WIN_W = 560;
 const WIN_H = 520;
@@ -34,6 +40,8 @@ const S = {
   x: null, y: null,
   alwaysOnTop: true, hoverExpand: true, lockPosition: false, autoStart: false,
   source: 'ym', mode: 'wave', shuffle: false,
+  backdrop: 'cover', motion: true, miniLyrics: false, previewNext: true, pulse: true,
+  magnetic: true, pauseOnUnplug: true, doubleClick: 'toggle',
   eq: null, // эквалайзер: { on, preset, bands[10], preamp, custom[] } (проверяет src/audio-fx.js)
   tune: {}, // настройка волны по площадкам: { ym: { группа: значение }, … }
   providers: {}, // приватные данные провайдеров (токены и т.п.)
@@ -64,6 +72,8 @@ function saveSettings() {
 }
 const publicSettings = () => ({
   alwaysOnTop: S.alwaysOnTop, hoverExpand: S.hoverExpand, lockPosition: S.lockPosition,
+  backdrop: S.backdrop, motion: S.motion, miniLyrics: S.miniLyrics, previewNext: S.previewNext,
+  pulse: S.pulse, doubleClick: S.doubleClick, pauseOnUnplug: S.pauseOnUnplug,
   source: S.source, mode: S.mode, shuffle: S.shuffle, eq: S.eq, tune: S.tune || {},
 });
 // эти ключи меняют только то, что внутри окна: сохраняем без перестройки трея и окна
@@ -240,7 +250,7 @@ for (const [name, fn] of Object.entries(lastfm.handlers)) {
 handle('settings:get', () => publicSettings());
 handle('settings:set', (patch) => {
   patch = security.sanitizePatch(patch, providers.map((p) => p.id)); // неизвестные ключи и неверные значения отбрасываются
-  for (const k of ['alwaysOnTop', 'hoverExpand', 'lockPosition', 'source', 'mode', 'shuffle', ...QUIET_KEYS]) {
+  for (const k of ['alwaysOnTop', 'hoverExpand', 'lockPosition', 'miniLyrics', 'source', 'mode', 'shuffle', ...QUIET_KEYS]) {
     if (k in patch) S[k] = patch[k];
   }
   if (Object.keys(patch).every((k) => QUIET_KEYS.includes(k))) saveSettings();
@@ -266,13 +276,16 @@ on('win:focusable', (_e, on) => {
 // Остров не выходит за экран. vp — желаемое положение окна, при котором остров стоит как надо (свёрнутый может быть в самом углу).
 // Само окно всегда целиком на мониторе, а остров внутри него смещается (CSS), поэтому раскрытие у края идёт плавно.
 on('win:box', (_e, w, h) => {
-  box = { w: Math.min(Math.max(+w || 240, 100), WIN_W), h: Math.min(Math.max(+h || 38, 30), WIN_H) };
+  box = { w: Math.min(Math.max(+w || 240, 96), WIN_W), h: Math.min(Math.max(+h || 38, 30), WIN_H) };
   lastShift = ''; // окно могло загрузиться позже первой отправки
   place(false);
 });
-on('win:drag-start', () => {
+on('win:drag-start', (_e, dx, dy) => {
+  if (S.lockPosition) return;
   const c = screen.getCursorScreenPoint();
-  drag = { cx: c.x, cy: c.y, x: vp.x, y: vp.y };
+  // Учитываем смещение до порога захвата, чтобы точка под курсором не сдвигалась.
+  const offset = (v) => Number.isFinite(v) ? Math.min(256, Math.max(-256, v)) : 0;
+  drag = { cx: c.x - offset(dx), cy: c.y - offset(dy), x: vp.x, y: vp.y };
 });
 on('win:drag-move', () => {
   if (!drag) return;
@@ -280,11 +293,18 @@ on('win:drag-move', () => {
   vp = clampPill(drag.x + c.x - drag.cx, drag.y + c.y - drag.cy, COMPACT, c); // тащим в углы по размеру свёрнутого
   place(true);
 });
-on('win:drag-end', () => {
+on('win:drag-end', (_e, cancelled) => {
+  if (!drag) return;
   drag = null;
+  let from;
+  if (S.magnetic && !cancelled && !S.lockPosition) {
+    const display = pillDisplay(vp.x, vp.y);
+    from = clampPill(vp.x, vp.y, box);
+    vp = snap(vp, display.workArea, box, COMPACT, WIN_W);
+  }
   S.x = vp.x; S.y = vp.y;
   saveSettings();
-  place(false);
+  place(false, from);
 });
 
 // ───────────────────────── окно и трей ─────────────────────────
@@ -303,7 +323,7 @@ function clampPill(x, y, bx = COMPACT, near) {
     y: Math.round(Math.min(Math.max(y, lo.y), Math.max(lo.y, hi.y))),
   };
 }
-function place(instant) {
+function place(instant, from) {
   if (!win || win.isDestroyed()) return;
   const a = pillDisplay(vp.x, vp.y).workArea;
   const w = {
@@ -317,7 +337,11 @@ function place(instant) {
   const il = p.x + (WIN_W - box.w) / 2, it = p.y + 8;
   const mask = (it <= a.y + 1 ? 1 : 0) | (il + box.w >= a.x + a.width - 1 ? 2 : 0) | (it + box.h >= a.y + a.height - 1 ? 4 : 0) | (il <= a.x + 1 ? 8 : 0);
   const key = `${p.x - w.x},${p.y - w.y},${instant},${mask}`;
-  if (key !== lastShift) { lastShift = key; win.webContents.send('shift', p.x - w.x, p.y - w.y, !!instant, mask); }
+  const offset = from && (from.x !== p.x || from.y !== p.y) ? [from.x - p.x, from.y - p.y] : null;
+  if (key !== lastShift || offset) {
+    lastShift = key;
+    win.webContents.send('shift', p.x - w.x, p.y - w.y, !!instant || !!offset, mask, offset);
+  }
 }
 // Сворачивание (Win+D, «свернуть все окна») и сброс видимости не должны убирать остров
 function keepAlive() {
@@ -354,6 +378,13 @@ function createWindow() {
     backgroundColor: '#00000000',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  // Локальный установщик просит выйти через то же действие, что и «Закрыть» в трее.
+  if (process.platform === 'win32') {
+    const quitForUpdate = 0x8000 + 0x0D49; // scripts/windows-setup.iss, QuitForUpdate
+    win.hookWindowMessage(quitForUpdate, () => {
+      setImmediate(() => { if (!quitting) app.quit(); });
+    });
+  }
   // окно острова показывает только свой интерфейс: чужие адреса и новые окна не открываем
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -366,7 +397,49 @@ function createWindow() {
   setInterval(keepAlive, 2000);
 }
 
+// Вспомогательный процесс слушает только события выхода Windows. Данные устройств остаются в нём.
+let audioWatch = null, retryWatch, extras=[];
+const sendStudio=(...args)=>{if(win&&!win.isDestroyed())win.webContents.send(...args)};
+require('./desktop/features')({handle,on,send:sendStudio,watch(game,duck,output){
+  const next=[game&&'game',duck&&'duck',output&&'output'].filter(Boolean);
+  if(String(next)===String(extras))return;
+  extras=next; audioWatch?.stdin.end();audioWatch=null;
+  if(!duck)sendStudio('cmd','duck:off');if(!game)sendStudio('cmd','game:off');
+  syncAudioWatch();
+}});
+on('studio:output',(_,v)=>{
+  if(extras.includes('output')&&Number.isInteger(v)&&v>=0&&v<=100&&audioWatch?.stdin.writable)audioWatch.stdin.write(v+'\n');
+});
+function syncAudioWatch() {
+  clearTimeout(retryWatch);
+  if ((!S.pauseOnUnplug && !extras.length) || quitting || process.platform !== 'win32') {
+    audioWatch?.stdin.end();
+    audioWatch = null;
+    return;
+  }
+  if (audioWatch) return;
+  const exe = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'bin', 'AudioWatch.exe');
+  if (!fs.existsSync(exe)) return;
+  const child = require('node:child_process').spawn(exe, extras.length?[String(process.pid),...extras]:[], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  audioWatch = child;
+  child.stdin.on('error', () => {});
+  child.on('error', () => {});
+  const lines = require('node:readline').createInterface({ input: child.stdout });
+  lines.on('line', (line) => {
+    if (child===audioWatch && /^(?:(duck|game):(on|off)|output:\d{1,3})$/.test(line))sendStudio('cmd',line);
+    if (line === 'unplug' && child === audioWatch && S.pauseOnUnplug && win && !win.isDestroyed()) {
+      win.webContents.send('cmd', 'pause');
+    }
+  });
+  child.once('close', () => {
+    if (child !== audioWatch) return;
+    audioWatch = null;
+    if (!quitting && (S.pauseOnUnplug || extras.length)) retryWatch = setTimeout(syncAudioWatch, 15000);
+  });
+}
+
 function applySettings() {
+  syncAudioWatch();
   if (!win || win.isDestroyed()) return;
   if (S.alwaysOnTop) win.setAlwaysOnTop(true, 'screen-saver');
   else win.setAlwaysOnTop(false);
@@ -376,17 +449,39 @@ function applySettings() {
   saveSettings();
 }
 
+function showIsland() {
+  win.showInactive();
+  win.moveTop();
+  win.webContents.send('cmd', 'reveal');
+}
 function buildMenu() {
   const send = (cmd) => win.webContents.send('cmd', cmd);
   const toggle = (key) => () => { S[key] = !S[key]; applySettings(); };
   return Menu.buildFromTemplate([
     ...(updater.latest ? [{ label: `Доступна версия ${updater.latest.version}: скачать`, click: () => shell.openExternal(updater.latest.url) }, { type: 'separator' }] : []),
-    { label: 'Показать остров', click: () => { win.showInactive(); win.moveTop(); } },
+    { label: 'Показать остров', click: showIsland },
     { type: 'separator' },
     ...providers.map((p) => ({ label: `Источник: ${p.name}`, type: 'radio', checked: S.source === p.id, click: () => send(`source:${p.id}`) })),
     { type: 'separator' },
     ...(activeProvider().modes || []).map((m) => ({ label: m.label, type: 'radio', checked: S.mode === m.id, click: () => send(`mode:${m.id}`) })),
     { type: 'separator' },
+    { label: 'Оформление', submenu: [
+      ...[['cover', 'Обложка трека'], ['colors', 'Цвета обложки'], ['graphite', 'Графит'], ['black', 'Чёрный']].map(([value, label]) => ({
+        label, type: 'radio', checked: S.backdrop === value,
+        click: () => { S.backdrop = value; applySettings(); },
+      })),
+      { type: 'separator' },
+      { label: 'Пульсация под бас', type: 'checkbox', checked: S.pulse, click: toggle('pulse') },
+      { label: 'Анимации острова', type: 'checkbox', checked: S.motion, click: toggle('motion') },
+    ] },
+    { label: 'Мини-караоке', type: 'checkbox', checked: S.miniLyrics, click: toggle('miniLyrics') },
+    { label: 'Показывать следующий трек за 8 с', type: 'checkbox', checked: S.previewNext, click: toggle('previewNext') },
+    { label: 'Пауза при отключении наушников', type: 'checkbox', checked: S.pauseOnUnplug, click: toggle('pauseOnUnplug') },
+    { label: 'Двойной клик', submenu: Object.entries(doubleClickActions).map(([id, label]) => ({
+      label, type: 'radio', checked: S.doubleClick === id,
+      click: () => { S.doubleClick = id; applySettings(); },
+    })) },
+    { label: 'Притягивать к краям экрана', type: 'checkbox', checked: S.magnetic, click: toggle('magnetic') },
     { label: 'Поверх всех окон', type: 'checkbox', checked: S.alwaysOnTop, click: toggle('alwaysOnTop') },
     { label: 'Раскрывать при наведении', type: 'checkbox', checked: S.hoverExpand, click: toggle('hoverExpand') },
     { label: 'Закрепить положение', type: 'checkbox', checked: S.lockPosition, click: toggle('lockPosition') },
@@ -438,7 +533,7 @@ app.whenReady().then(() => {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')).resize({ width: 32, height: 32 }));
   tray.setToolTip('Music Island');
   tray.setContextMenu(buildMenu());
-  tray.on('click', () => { win.showInactive(); win.moveTop(); });
+  tray.on('click', showIsland);
 
   // раз в 15 минут чистим кэш Chromium (обложки, ответы сервисов, код): память не копится часами
   const trim = () => { session.defaultSession.clearCache().catch(() => {}); session.defaultSession.clearCodeCaches({}).catch(() => {}); };
@@ -453,7 +548,7 @@ app.whenReady().then(() => {
   }
 });
 
-app.on('will-quit', () => tunnel.stop());
-app.on('second-instance', () => { if (win) { win.showInactive(); win.moveTop(); } });
+app.on('will-quit', () => { syncAudioWatch(); tunnel.stop(); });
+app.on('second-instance', () => { if (win) showIsland(); });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); providers.forEach((p) => p.dispose?.()); });
 app.on('window-all-closed', (e) => e.preventDefault()); // живём в трее

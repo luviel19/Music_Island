@@ -47,7 +47,13 @@ const host = {
     const changed = track?.id !== T.track?.id;
     T.track = track; T.status = status;
     if (changed) { T.pos = 0; T.at = performance.now(); T.dur = track?.durationMs || 0; T.liked = false; }
-    if (changed) renderControls();
+    if (changed) {
+      window.MI?.record();
+      renderControls();
+      island.classList.remove('mini-line', 'liked-pop');
+      showNext(null);
+      if (!S.open) syncBox();
+    }
     setWaveFor(track);
     renderTrack(); renderDetails();
     lfmFeed();
@@ -56,6 +62,8 @@ const host = {
     if (b === T.playing) return;
     T.pos = posNow(); T.at = performance.now(); T.playing = b;
     renderPlay();
+    window.MI?.record();
+    if (!b) { showNext(null); bassPulse(null); }
     lfmFeed();
   },
   setPlaybackStatus(status) {
@@ -73,7 +81,7 @@ const host = {
     tick();
   },
   setVolume(v) {
-    if (Date.now() < S.volHold) return;
+    if ((window.MI?.gain()??1)!==1 || Date.now() < S.volHold) return;
     T.volume = v; renderVol();
   },
   setLiked(b) { T.liked = b; renderLike(); },
@@ -92,11 +100,39 @@ const host = {
 };
 
 // ───────────────────── состояние острова ─────────────────────
+const dragMotion = createDragMotion(island);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let motion = true;
+function applyAppearance() {
+  motion = S.settings.motion !== false && !reducedMotion.matches;
+  document.documentElement.classList.toggle('still', !motion);
+  island.dataset.backdrop = S.settings.backdrop || 'cover';
+  if (!motion) {
+    dragMotion.reset();
+    snapAnimation?.cancel();
+    island.classList.remove('entering', 'mi-chg', 'liked-pop');
+  }
+}
+reducedMotion.addEventListener('change', applyAppearance);
+function revealIsland() {
+  if (!motion || S.open || S.dragging || island.classList.contains('entering')) return;
+  island.classList.add('entering');
+}
+island.addEventListener('animationend', (e) => {
+  if (e.animationName === 'unfold') island.classList.remove('entering');
+  if (e.animationName === 'likeIsland') island.classList.remove('liked-pop');
+});
+
 function applyState() {
-  island.dataset.state = !S.open ? 'compact' : T.authNeeded ? 'auth' : S.sub;
+  if (S.open) island.classList.remove('entering');
+  island.dataset.state = !S.open ? 'compact' : T.authNeeded && S.sub!=='studio' ? 'auth' : S.sub;
+  window.MI?.state(island.dataset.state);
   if (typeof Search !== 'undefined') Search.sync(island.dataset.state === 'search');
   if (typeof LastFm !== 'undefined') LastFm.sync(island.dataset.state === 'lastfm');
   // главному процессу нужен размер острова: свёрнутый можно прижать к самому углу, раскрытый должен целиком поместиться на экране
+  syncBox();
+}
+function syncBox() {
   const cs = getComputedStyle(island);
   bridge.send('win:box', parseFloat(cs.getPropertyValue('--w')) || 240, parseFloat(cs.getPropertyValue('--h')) || 38);
 }
@@ -115,19 +151,22 @@ function setSub(v) {
 }
 
 let openT, closeT;
-function setOver(o, force) {
+function setOver(o, force, hold = false) {
   if (o === S.over && !force) return;
   S.over = o;
   bridge.send('win:ignore', !o && !S.dragging && !S.busy);
   if (o) {
     clearTimeout(closeT);
-    if (S.settings.hoverExpand && !S.open) openT = setTimeout(() => setOpen(true), 90);
+    clearTimeout(openT);
+    if (!window.Android && !hold && S.settings.hoverExpand && !S.open && !pd && !island.classList.contains('vol-hud')) {
+      openT = setTimeout(() => { if (!pd && S.over && !S.open && !island.classList.contains('vol-hud')) setOpen(true); }, 90);
+    }
   } else {
     clearTimeout(openT);
-    closeT = setTimeout(() => { if (!S.over && !S.busy && !S.dragging && S.sub !== 'karaoke') setOpen(false); }, 650);
+    closeT = setTimeout(() => { if (!S.over && !S.busy && !S.dragging && S.sub !== 'karaoke' && !window.MI?.pinned()) setOpen(false); }, 650);
   }
 }
-const evalOver = (x, y) => setOver(!!document.elementFromPoint(x, y)?.closest('#island, #menu'), true);
+const evalOver = (x, y, hold) => setOver(!!document.elementFromPoint(x, y)?.closest('#island, #menu'), true, hold);
 let lastMouse = { x: 0, y: 0 };
 document.addEventListener('mousemove', (e) => { lastMouse = { x: e.clientX, y: e.clientY }; setOver(!!e.target.closest('#island, #menu')); });
 document.addEventListener('mouseleave', () => setOver(false));
@@ -135,32 +174,85 @@ document.addEventListener('mouseleave', () => setOver(false));
 // ───────────────────── перетаскивание острова ─────────────────────
 let pd = null, justDragged = false;
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || S.settings.lockPosition || e.target.closest('button, .bar, .qitem, .list, .sbox, .srow, .eq-bands, .eq-presets, .lw, .lyr-body')) return;
-  pd = { x: e.screenX, y: e.screenY, moved: false };
+  if (e.button !== 0 || e.target.closest(controlSelector)) return;
+  clearTimeout(clickTimer);
+  clearTimeout(openT);
+  if (S.settings.lockPosition) return;
+  if (pd) return;
+  if (snapAnimation) snapAnimation.cancel();
+  island.classList.remove('entering');
+  pd = { id: e.pointerId, x: e.screenX, y: e.screenY, time: e.timeStamp, moved: false };
   island.setPointerCapture(e.pointerId);
 });
 island.addEventListener('pointermove', (e) => {
-  if (!pd) return;
-  if (!pd.moved && Math.hypot(e.screenX - pd.x, e.screenY - pd.y) > 4) {
+  if (!pd || e.pointerId !== pd.id) return;
+  const dx = e.screenX - pd.x, dy = e.screenY - pd.y;
+  if (!pd.moved) {
+    if (Math.hypot(dx, dy) <= 4) return;
     pd.moved = true; S.dragging = true;
-    bridge.send('win:drag-start');
+    clearTimeout(closeT);
+    island.classList.add('dragging');
+    tip.classList.remove('show');
+    if (motion) dragMotion.lift();
+    bridge.send('win:drag-start', dx, dy);
   }
-  if (pd.moved) bridge.send('win:drag-move');
+  bridge.send('win:drag-move');
+  if (motion) dragMotion.move(dx, dy, e.timeStamp - pd.time);
+  pd.x = e.screenX; pd.y = e.screenY; pd.time = e.timeStamp;
 });
 const endDrag = (e) => {
-  if (!pd) return;
-  if (pd.moved) { bridge.send('win:drag-end'); justDragged = true; setTimeout(() => (justDragged = false), 50); }
+  if (!pd || e.pointerId !== pd.id) return;
+  const moved = pd.moved;
+  if (moved) {
+    island.classList.remove('dragging');
+    if (motion && e.type === 'pointerup') dragMotion.release();
+    else dragMotion.reset();
+    bridge.send('win:drag-end', e.type !== 'pointerup');
+    justDragged = true;
+    setTimeout(() => (justDragged = false), 50);
+  }
   pd = null; S.dragging = false;
-  evalOver(e.clientX, e.clientY);
+  // Если перенесли свёрнутый остров, пусть он останется свёрнутым до нового наведения.
+  evalOver(e.clientX, e.clientY, moved || !S.open);
 };
-island.addEventListener('pointerup', endDrag);
-island.addEventListener('pointercancel', endDrag);
-island.addEventListener('click', () => { if (!justDragged && !S.open) setOpen(true); });
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) island.addEventListener(event, endDrag);
+let clickTimer;
+const controlSelector = 'button, input, a, .bar, .qitem, .list, .sbox, .srow, .eq-bands, .eq-presets, .lw, .lyr-body, .vol-pop, .l-studio, .l-stage, .volume-pill';
+island.addEventListener('click', (e) => {
+  if (justDragged || e.target.closest(controlSelector) || window.MI?.consumeClick(e)) return;
+  const action = S.settings.doubleClick || 'toggle';
+  clearTimeout(clickTimer);
+  if (action !== 'none' && e.detail === 2 && T.track && !T.authNeeded) {
+    clearTimeout(openT);
+    if (action === 'like' && P.caps.like !== false) $('#like').click();
+    if (action === 'queue' && P.caps.queue !== false) { setOpen(true); setSub('queue'); }
+    if (action === 'mini') guard(async () => {
+      await host.setSetting({ miniLyrics: !S.settings.miniLyrics });
+      if (S.settings.miniLyrics) setOpen(false);
+    })();
+    if (['prev', 'next', 'toggle'].includes(action)) guard(() => action === 'next' ? userNext() : P[action]())();
+    return;
+  }
+  if (S.open || e.detail > 1) return;
+  if (action === 'none' || !T.track || !e.detail) setOpen(true);
+  else clickTimer = setTimeout(() => { if (!S.dragging && !pd) setOpen(true); }, 265);
+});
+
 
 // ───────────────────── подсказки ─────────────────────
 const tip = $('#tip'), stage = $('#stage');
 // у края экрана раскрытый остров смещается внутрь на экран плавно, вместе со своей анимацией
-bridge.on('shift', (dx, dy, instant, mask = 0) => {
+let snapAnimation;
+bridge.on('shift', (dx, dy, instant, mask = 0, offset = null) => {
+  if (offset && motion) {
+    snapAnimation?.cancel();
+    snapAnimation = stage.animate([
+      { translate: offset[0] + 'px ' + offset[1] + 'px' },
+      { translate: '0px 0px', offset: .62 },
+      { translate: offset[0] * .08 + 'px ' + offset[1] * .08 + 'px', offset: .79 },
+      { translate: '0px 0px' },
+    ], { duration: 350, easing: 'ease-out' });
+  }
   stage.classList.toggle('nofx', instant);
   ['t', 'r', 'b', 'l'].forEach((c, i) => island.classList.toggle('e-' + c, !!(mask & (1 << i)))); // касается края экрана — без скругления
   stage.style.setProperty('--sx', dx + 'px'); stage.style.setProperty('--sy', dy + 'px');
@@ -177,37 +269,69 @@ document.addEventListener('mouseover', (e) => {
 island.addEventListener('mouseleave', () => tip.classList.remove('show'));
 
 // ───────────────────── отрисовка ─────────────────────
-function setCover(el, url) { if (url) el.src = url; else el.removeAttribute('src'); }
+function setCover(el, url) {
+  if (url && el.getAttribute('src') !== url) {
+    el.onerror = () => el.removeAttribute('src');
+    el.src = url;
+  } else if (!url) el.removeAttribute('src');
+}
 
-const DEFAULT_ACCENT = [255, 210, 31];
-let ACC = DEFAULT_ACCENT;
-const setAccent = (rgb) => { ACC = rgb; document.documentElement.style.setProperty('--accent', rgb.join(',')); };
-let accentFor = null;
+// Два слоя меняются местами только после успешной загрузки. У картинок без
+// CORS по-прежнему видна обложка, даже если палитру прочитать нельзя.
+const artwork = $('.artwork');
+let visibleArt = null;
+function setArtwork(url) {
+  const hide = () => {
+    artwork.querySelectorAll('img').forEach((el) => el.classList.remove('current'));
+    visibleArt = null;
+  };
+  if (!url) return hide();
+  if (visibleArt?.getAttribute('src') === url) return;
+  const next = visibleArt === artwork.firstElementChild ? artwork.lastElementChild : artwork.firstElementChild;
+  next.onload = () => {
+    if (url !== accentFor || !next.naturalWidth) return;
+    visibleArt?.classList.remove('current');
+    next.classList.add('current');
+    visibleArt = next;
+  };
+  next.onerror = () => { if (url === accentFor) hide(); };
+  next.src = url;
+}
+let ACC = CoverPalette.fallback.accent;
+let paletteFrame;
+function setPalette({ accent, primary, secondary }) {
+  const glow = $('.glow');
+  glow.style.setProperty('--primary', 'rgb(' + primary.join(',') + ')');
+  glow.style.setProperty('--secondary', 'rgb(' + secondary.join(',') + ')');
+  cancelAnimationFrame(paletteFrame);
+  const start = performance.now(), from = ACC;
+  function paint(now) {
+    const t = motion ? Math.min(1, Math.max(0, (now - start) / 920)) : 1;
+    const mix = t * t * (3 - 2 * t);
+    ACC = from.map((x, i) => Math.round(x + (accent[i] - x) * mix));
+    document.documentElement.style.setProperty('--accent', ACC.join(','));
+    if (t < 1) paletteFrame = requestAnimationFrame(paint);
+  }
+  paint(start);
+}
+let accentFor;
 function ambient(url) {
   if (url === accentFor) return;
   accentFor = url;
-  if (!url) return setAccent(DEFAULT_ACCENT);
+  setArtwork(url);
+  if (!url) return setPalette(CoverPalette.fallback);
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
     if (accentFor !== url) return;
     try {
-      const c = document.createElement('canvas'); c.width = c.height = 16;
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16);
-      const d = x.getImageData(0, 0, 16, 16).data;
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
-        const w = 0.15 + (mx ? (mx - mn) / mx : 0) * 3;
-        r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; n += w;
-      }
-      let rgb = [r / n, g / n, b / n];
-      const m = Math.max(...rgb);
-      if (m < 150) rgb = rgb.map((v) => v * (150 / Math.max(m, 1)));
-      setAccent(rgb.map((v) => Math.min(255, Math.round(v))));
-    } catch { setAccent(DEFAULT_ACCENT); }
+      const c = document.createElement('canvas'); c.width = c.height = 24;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      setPalette(CoverPalette.fromPixels(ctx.getImageData(0, 0, c.width, c.height).data));
+    } catch { setPalette(CoverPalette.fallback); }
   };
-  img.onerror = () => setAccent(DEFAULT_ACCENT);
+  img.onerror = () => { if (accentFor === url) setPalette(CoverPalette.fallback); };
   img.src = url;
 }
 
@@ -245,6 +369,50 @@ function tick() {
   $('#tCur').textContent = fmt(posNow() / 1000);
 }
 setInterval(tick, 250);
+
+// Прогноз берём из текущей очереди. Не открываем список и не сдвигаем индекс.
+let previewKey = '', previewRequest = 0, remoteNext = null, shownNext = '', shownSec = 0;
+const nextRows = [...island.querySelectorAll('.upcoming')];
+function showNext(item, seconds) {
+  const title = item && [item.title, item.artists].filter(Boolean).join(' — ');
+  const key = title ? JSON.stringify([title, item.cover]) : '';
+  if (key !== shownNext) {
+    shownNext = key;
+    island.classList.toggle('next-up', !!key);
+    if (!S.open) syncBox();
+    if (key) for (const row of nextRows) {
+      setCover($('img', row), item.cover);
+      $('strong', row).textContent = row.closest('.meta') ? item.title : title;
+      row.title = title;
+    }
+  }
+  if (key && seconds !== shownSec) {
+    shownSec = seconds;
+    for (const row of nextRows) $('small', row).textContent = 'Далее через ' + seconds + ' с';
+  }
+}
+function checkNext() {
+  const enabled = S.settings.previewNext !== false && !!T.track && !T.authNeeded && P?.caps?.queue !== false;
+  const key = enabled ? JSON.stringify([S.source, T.track.id, T.track.title, T.track.artists]) : '';
+  if (previewKey !== key) {
+    previewKey = key; previewRequest++; remoteNext = null;
+  }
+  if (!enabled || !T.playing || !T.dur) return showNext(null);
+  const position = P.positionMs?.() ?? posNow();
+  const left = IslandFeatures.secondsToNext(T.dur, position, P.fadeAhead?.() || 0);
+  if (P.id === 'sp' && left > 0 && left <= 15 && !remoteNext) {
+    const token = ++previewRequest;
+    remoteNext = { item: null };
+    P.upcoming().then(item => {
+      if (token === previewRequest) remoteNext.item = item;
+    }).catch(() => {});
+  }
+  if (!(left > 0 && left <= 8)) return showNext(null);
+  const next = P.id === 'sp' ? remoteNext?.item : P.upcoming?.();
+  showNext(next, Math.ceil(left));
+}
+setInterval(checkNext, 125);
+
 
 // ───────────────────── волна и эквалайзер ─────────────────────
 const waveCache = new Map();
@@ -333,7 +501,7 @@ function drawWave(now) {
     }
     const dist = Math.abs(i + 0.5 - head);
     let amp = v;
-    if (T.playing && dist < 4.5) amp = Math.min(1, amp + 0.2 * (1 - dist / 4.5) * (0.5 + 0.5 * Math.sin(now / 120 + i * 0.9)));
+    if (motion && T.playing && dist < 4.5) amp = Math.min(1, amp + 0.2 * (1 - dist / 4.5) * (0.5 + 0.5 * Math.sin(now / 120 + i * 0.9)));
     const bh = Math.max(3.5, amp * (h - 4)), x = i * step + (step - bw) / 2, y = (h - bh) / 2;
     const played = i + 0.5 < head;
     const hovered = hoverX != null && x + bw / 2 <= hoverX && !played;
@@ -350,6 +518,8 @@ function drawWave(now) {
 const eqCv = $('#eq'), eqG = eqCv.getContext('2d');
 const EQ_N = 7;
 const eqV = Array(EQ_N).fill(0.1);
+const smallBands = new Float32Array(EQ_N);
+const spectrumFor = (bands) => T.playing && P?.caps?.eq !== false ? window.AudioFx?.spectrum?.(bands) : null;
 const eqPh = [0, 1.3, 2.9, 4.1, 5.2, 0.8, 3.6];
 const eqSp = [4.1, 6.3, 5.0, 7.7, 4.6, 6.9, 5.4];
 
@@ -368,6 +538,24 @@ function rgb2hsl([r, g, b]) {
 }
 const hsl = (h, s, l, a = 1) => `hsla(${Math.round(h) % 360},${Math.round(s * 100)}%,${Math.round(l * 100)}%,${a})`;
 
+// Отдельный контур следует за атакой низких частот, не меняя размеры острова.
+const bassEdge = $('.bass-edge');
+let envelope = 0, beat = 0;
+function bassPulse(levels) {
+  if (!levels || !motion || S.settings.pulse === false || !T.playing) {
+    if (beat || envelope) { beat = envelope = 0; bassEdge.style.opacity = '0'; }
+    return;
+  }
+  // Низкие частоты до ~140 Гц, независимо от числа полос визуализатора.
+  const n = levels.length === EQ_N ? 2 : 5;
+  let bass = 0;
+  for (let i = 0; i < n; i++) bass += levels[i] / n;
+  envelope += (bass - envelope) * .075;
+  const strength = Math.min(1, Math.max(0, bass - envelope) * 2.7 + bass * bass * .4);
+  beat += (strength - beat) * (strength > beat ? .72 : .17);
+  bassEdge.style.opacity = beat.toFixed(2);
+}
+
 function drawEq(now) {
   const sz = sizeCanvas(eqCv); if (!sz) return;
   const { w, h, dpr } = sz, g = eqG;
@@ -375,6 +563,8 @@ function drawEq(now) {
   g.clearRect(0, 0, w, h);
   const [hue, sat0] = rgb2hsl(ACC);
   const sat = Math.min(1, Math.max(0.55, sat0 + 0.15));
+  const levels = spectrumFor(smallBands);
+  bassPulse(levels);
   const energy = T.playing ? waveAt(T.dur ? posNow() / T.dur : 0) : 0;
   const bw = 3.1, pad = 4, gap = (w - pad * 2 - bw * EQ_N) / (EQ_N - 1), t = now / 1000; // pad — запас под свечение
   const mid = (EQ_N - 1) / 2;
@@ -383,7 +573,8 @@ function drawEq(now) {
     // центральные палочки живее краевых — получается «дышащий» силуэт, а не ровный гребень
     const shape = 1 - 0.38 * Math.abs(i - mid) / mid;
     const wob = 0.12 + 0.88 * Math.pow(Math.abs(Math.sin(t * eqSp[i] + eqPh[i])) * (0.62 + 0.38 * Math.sin(t * 2.3 + i * 1.7)), 1.15);
-    const target = T.playing ? 0.2 + 0.8 * Math.min(1, 0.45 + 0.55 * energy) * wob * shape : 0.0;
+    const target = levels ? Math.min(1, .10 + levels[i] * 1.18) :
+      T.playing ? 0.2 + 0.8 * Math.min(1, 0.45 + 0.55 * energy) * wob * shape : 0.0;
     eqV[i] += (target - eqV[i]) * (T.playing ? 0.32 : 0.18);
     const bh = Math.max(bw, eqV[i] * (h - 6)), x = pad + i * (bw + gap), y = (h - bh) / 2;
     const k = i / (EQ_N - 1);
@@ -405,6 +596,7 @@ const bgCv = $('#bgeq'), bgG = bgCv.getContext('2d');
 const BG_H = 6.6, BG_GAP = 2;
 const BG_COLS = Math.floor(460 / 16), BG_ROWS = Math.floor(198 / (BG_H + BG_GAP));
 const BG_W = (460 + BG_GAP) / BG_COLS - BG_GAP; // колонки растянуты на всю ширину острова, без пустых полей по краям
+const bgBands = new Float32Array(BG_COLS);
 const bgLv = Array(BG_COLS).fill(0), bgPeak = Array(BG_COLS).fill(0);
 const bgPh = Array.from({ length: BG_COLS }, (_, i) => (i * 2.399) % 6.283);
 const bgSp = Array.from({ length: BG_COLS }, (_, i) => 2.2 + ((i * 7) % 11) * 0.55);
@@ -418,32 +610,38 @@ function drawBg(now) {
   const sat = Math.min(1, Math.max(0.6, sat0 + 0.12));
   const cell = BG_W + BG_GAP, stepY = BG_H + BG_GAP;
   const x0 = (W - BG_COLS * cell + BG_GAP) / 2;
-  const targets = new Array(BG_COLS);
-  for (let c = 0; c < BG_COLS; c++) {
+  const levels = spectrumFor(bgBands);
+  bassPulse(levels);
+  // Для внешних плееров, у которых нет доступа к звуку, остаётся прежняя анимация.
+  const targets = levels || bgBands;
+  if (!levels) for (let c = 0; c < BG_COLS; c++) {
     const k = c / (BG_COLS - 1);
     const env = 1.05 - 0.38 * Math.pow(k, 0.85) + 0.2 * Math.sin(c * 0.55 + t * 0.9); // «басы» слева, мягкий плавающий горб
     const wob = 0.2 + 0.8 * Math.pow(Math.abs(Math.sin(t * bgSp[c] + bgPh[c])), 1.2);
     targets[c] = T.playing ? Math.min(1, Math.max(0.05, (0.2 + 0.8 * Math.min(1, 0.4 + 0.6 * e)) * env * (0.35 + 0.65 * wob))) : 0;
   }
   for (let c = 0; c < BG_COLS; c++) { // соседи слегка тянут друг друга — получается спектр, а не шум
-    const sm = (targets[Math.max(0, c - 1)] + targets[c] * 2 + targets[Math.min(BG_COLS - 1, c + 1)]) / 4;
+    const smoothed = (targets[Math.max(0, c - 1)] + targets[c] * 2 + targets[Math.min(BG_COLS - 1, c + 1)]) / 4;
+    const sm = levels ? Math.min(1, 1.28 * smoothed) : smoothed;
     bgLv[c] += (sm - bgLv[c]) * (sm > bgLv[c] ? 0.38 : 0.1);
     bgPeak[c] = Math.max(bgPeak[c] - 0.011, bgLv[c]);
   }
+  if (window.MI?.visual(g, bgLv, W, H, now)) return;
   const maxRows = BG_ROWS * 0.95;
   for (let c = 0; c < BG_COLS; c++) {
     const lit = Math.round(bgLv[c] * maxRows), peakRow = Math.round(bgPeak[c] * maxRows);
     for (let r = 0; r < BG_ROWS; r++) {
       const x = x0 + c * cell, y = H - (r + 1) * stepY + BG_GAP;
       const f = r / BG_ROWS;
-      const dim = y > 88 && y < 144 ? 0.5 : 1; // за дорожкой-волной приглушаем, чтобы палочки читались
+      const dim = y > 88 && y < 144 ? 0.50 : y > 144 && y < 180 ? .76 : 1; // за дорожкой-волной приглушаем, чтобы палочки читались
       if (r < lit) {
         // снизу — насыщеннее и темнее, выше — светлее и со сдвигом тона; плавное затухание к верху
         g.fillStyle = hsl(hue - 8 + 46 * f, Math.min(1, sat + 0.1), 0.5 + 0.22 * f, (0.7 - 0.38 * f) * dim);
       } else if (r === peakRow && peakRow > lit) {
         g.fillStyle = hsl(hue + 46 * f, sat, 0.8, 0.55 * dim);
       } else {
-        g.fillStyle = 'rgba(255,255,255,0.028)';
+        // Даже на паузе поверх обложки остаётся видна сетка с тихой нижней линией.
+        g.fillStyle = r === 0 ? hsl(hue, sat, .64, .28) : 'rgba(255,255,255,.028)';
       }
       g.fillRect(x, y, BG_W, BG_H);
     }
@@ -452,18 +650,24 @@ function drawBg(now) {
 
 // на паузе перерисовываем только то, что изменилось (иначе процессор зря крутит анимацию)
 let lastSig = '';
-const settling = (st) => (st === 'compact' || (st === 'karaoke' && !island.classList.contains('peek')) ? eqV.some((v) => v > 0.02) : bgLv.some((v, i) => v > 0.02 || bgPeak[i] > 0.02));
 setInterval(() => {
   const st = island.dataset.state, now = performance.now();
-  if (st !== 'compact' && st !== 'expanded' && st !== 'karaoke') return;
-  if (!T.playing && !settling(st)) {
-    const sig = `${st}|${island.classList.contains('peek')}|${T.track?.id}|${Math.round(T.pos)}|${hoverX}|${ACC}|${T.wave?.length}|${T.wave?.[7]}`;
+  if (st !== 'compact' && st !== 'expanded' && st !== 'karaoke') { bassPulse(null); return; }
+  const peek = st === 'karaoke' && island.classList.contains('peek');
+  const compact = st === 'compact' || (st === 'karaoke' && !peek);
+  const wantsGrid = st === 'expanded';
+  if (peek) bassPulse(null);
+  const settling = !T.playing && (compact ? eqV.some((v) => v > 0.02)
+    : wantsGrid && bgLv.some((v, i) => v > 0.02 || bgPeak[i] > 0.02));
+  if (!T.playing && !settling) {
+    const position = compact ? 0 : Math.round(T.pos);
+    const sig = `${motion}|${wantsGrid}|${T.playing}|${st}|${peek}|${T.track?.id}|${position}|${hoverX}|${ACC}|${T.wave?.length}|${T.wave?.[7]}`;
     if (sig === lastSig) return;
     lastSig = sig;
   } else lastSig = '';
-  const peek = st === 'karaoke' && island.classList.contains('peek'); // в караоке остров раскрывается поверх слов
-  if (st === 'compact' || (st === 'karaoke' && !peek)) drawEq(now);
-  if (st === 'expanded' || peek) { drawBg(now); drawWave(now); }
+  if (compact) drawEq(now);
+  if (wantsGrid) drawBg(now);
+  if (st === 'expanded' || peek) drawWave(now);
 }, 33);
 
 let modesFor = null;
@@ -540,7 +744,8 @@ function renderQueue(scrollTop) {
     meta.append(a, b);
     const d = document.createElement('div'); d.className = 'q-d'; d.textContent = t.durationMs ? fmt(t.durationMs / 1000) : '';
     row.append(img, meta, d);
-    row.addEventListener('click', () => P.playFromQueue(i));
+    window.MI?.draggable(row,i);
+    row.addEventListener('click', () => { if (!window.MI?.moved()) P.playFromQueue(i); });
     list.append(row);
   });
   if (scrollTop) list.scrollTop = 0;
@@ -562,15 +767,23 @@ const guard = (fn) => (...a) => {
 };
 
 $('#play').onclick = guard(() => P.toggle());
-$('#next').onclick = guard(() => P.next());
+function userNext() { window.MI?.skip(); return P.next(); }
+$('#next').onclick = guard(userNext);
 $('#prev').onclick = guard(() => P.prev());
 $('#shuffle').onclick = guard(() => P.toggleShuffle());
 $('#like').onclick = async () => {
-  if (!T.track) return;
+  if (!T.track || P.caps.like === false) return;
+  const track = T.track, provider = P;
   const on = !T.liked;
+  island.classList.remove('liked-pop');
+  if (on && motion) { void island.offsetWidth; island.classList.add('liked-pop'); }
   T.liked = on; renderLike();
   const btn = $('#like'); btn.classList.remove('pop'); void btn.offsetWidth; if (on) btn.classList.add('pop');
-  try { await P.like(on); } catch (e) { T.liked = !on; renderLike(); if (e.message !== 'auth') flash(e.message); }
+  try { await provider.like(on); } catch (e) {
+    if (P !== provider || T.track?.id !== track.id || T.liked !== on) return;
+    island.classList.remove('liked-pop');
+    T.liked = !on; renderLike(); if (e.message !== 'auth') flash(e.message);
+  }
 };
 $('#pin').onclick = () => host.setSetting({ alwaysOnTop: !S.settings.alwaysOnTop });
 $('#toQueue').onclick = () => setSub('queue');
@@ -643,10 +856,11 @@ function setMode(mode) {
 // колесо: на свёрнутом острове листает треки, на раскрытом меняет громкость
 island.addEventListener('wheel', (e) => {
   const st = island.dataset.state;
-  if (st === 'expanded') { e.preventDefault(); if (P.caps.volume !== false) setVol(T.volume + (e.deltaY < 0 ? 0.05 : -0.05)); return; }
+  if(e.target.closest('.volume-pill'))return;
+  if (st === 'expanded'||(st==='compact' && (e.ctrlKey||island.classList.contains('vol-hud')))) { e.preventDefault(); if (P.caps.volume !== false) setVol(T.volume + (e.deltaY < 0 ? 0.05 : -0.05)); return; }
   if (st !== 'compact') return;
   e.preventDefault();
-  guard(() => (e.deltaY > 0 ? P.next() : P.prev()))();
+  guard(() => (e.deltaY > 0 ? userNext() : P.prev()))();
 }, { passive: false });
 
 // перемотка
@@ -680,8 +894,8 @@ function setVol(v) {
   T.volume = Math.min(1, Math.max(0, v));
   if (T.volume > 0) lastVol = T.volume;
   S.volHold = Date.now() + 2500; // не даём провайдеру перебить значение устаревшим
-  guard(() => P.setVolume(T.volume))();
-  renderVol(); showVol();
+  guard(() => P.setVolume(T.volume*(window.MI?.gain()??1),T.volume))();
+  renderVol(); if (!S.open) window.MI?.volume(T.volume); else if (S.sub === 'expanded') showVol();
 }
 const vbar = $('#vbar');
 const volFrom = (e) => { const r = vbar.getBoundingClientRect(); setVol((e.clientX - r.left) / r.width); };
@@ -976,11 +1190,16 @@ $('#updChip').onclick = () => setSub('update');
 bridge.on('update', showUpdate);
 
 // ───────────────────── команды из трея ─────────────────────
-bridge.on('settings', (s) => { S.settings = s; renderControls(); });
+bridge.on('settings', (s) => { S.settings = s; applyAppearance(); if (P) renderControls(); });
 bridge.on('cmd', (c) => {
   const [name, arg] = c.split(':');
-  if (name === 'toggle') guard(() => P.toggle())();
-  else if (name === 'next') guard(() => P.next())();
+  if (window.MI?.command(name,arg)) return;
+  if (name === 'reveal') revealIsland();
+  else if (name === 'pause' && S.settings.pauseOnUnplug !== false && (T.playing || P?.pendingPlayback?.())) {
+    guard(() => P.pause?.())();
+  }
+  else if (name === 'toggle') guard(() => P.toggle())();
+  else if (name === 'next') guard(userNext)();
   else if (name === 'prev') guard(() => P.prev())();
   else if (name === 'source') setSource(arg);
   else if (name === 'mode') { if (P.modes.some((m) => m.id === arg)) setMode(arg); }
@@ -1044,6 +1263,8 @@ const LastFm = (() => {
 // ───────────────────── старт ─────────────────────
 (async function init() {
   S.settings = await call('settings:get');
+  applyAppearance();
+  revealIsland();
   S.source = S.settings.source;
   P = Providers.get(S.source) || Providers.list[0];
   S.mode = P.modes.some((m) => m.id === S.settings.mode) ? S.settings.mode : P.modes[0]?.id ?? '';

@@ -47,11 +47,15 @@ Music Island is a small always-on-top «island» in the spirit of Apple's Dynami
 | | |
 |---|---|
 | 🏝 **Floating island** | Always on top, expands on hover, draggable, can be pinned, survives Win+D and monitor changes |
+| 🎨 **Appearance** | Album art fills the background without stretching. The visualizer stays on with every background, even when interface animations are disabled |
 | 🔎 **Search across services** | One query searches Yandex Music, SoundCloud and YouTube; the same song is merged into one row with service icons |
 | 🌊 **Waveform progress** | Bars follow the shape of the song, click to seek |
 | 🎚 **10-band equalizer** | Yandex Music and SoundCloud: manual bands, presets, colour grid in the island background |
 | 🧭 **My Wave tuning** | Yandex Music: pick by mood, activity and character of the songs |
 | 📜 **Queue and track card** | Browse upcoming tracks, open details, like songs (where the service supports it) |
+| 🎧 **Controls** | Customize double-clicks, edge snapping and pause on headphone disconnect in the tray. See the next song eight seconds before the switch when a queue is available |
+| ✨ **Motion** | Palette crossfades, a brief expansion on likes and a bass-reactive rim for Yandex Music and SoundCloud |
+| 🎙 **Mini karaoke** | Enable in the tray or from karaoke. Synced lyrics come from LRCLIB. Word timing is estimated when only line timestamps are available |
 | 🎤 **Karaoke lyrics** | A panel under the island with the song lyrics, the current line is highlighted in time with the track (lyrics come from the open LRCLIB database) |
 | ⌨️ **Media keys and tray** | Global media keys, tray menu, autostart with Windows |
 | 🔔 **Update notice** | Checks GitHub Releases and shows a notice with a download button (it does not install anything by itself) |

@@ -114,6 +114,7 @@ Providers.register((() => {
     setMode: (mode) => host.call('sp:nav', { to: mode }),
     async searchWeb(q) { if (await host.call('sp:search', { q })) host.flash('Результаты поиска Spotify открыты в панели'); },
     async searchWebAlbums(q) { if (await host.call('sp:search', { q, kind: 'albums' })) host.flash('Альбомы Spotify открыты в панели'); },
+    pause: () => cmd('pause'),
     toggle() {
       const was = host.isPlaying();
       host.setPlaying(!was); hold = Date.now() + 1200;
@@ -127,6 +128,11 @@ Providers.register((() => {
     like() {},
     toggleShuffle() {},
     // очередь читается со страницы /queue (текущий трек + «Далее»); выбор строки нажимает Play на странице
+    async upcoming() {
+      if (panel) return null; // не меняем страницу, пока пользователь работает с ней
+      const { items } = await host.raw('sp:queue');
+      return items?.[0] ? { ...items[0], cover: items[0].cover || SP_LOGO } : null;
+    },
     async getQueue() {
       try {
         const { items, current } = await host.call('sp:queue');

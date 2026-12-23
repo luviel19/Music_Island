@@ -99,7 +99,7 @@ module.exports = function createMedia() {
       stop: () => { stop(); return true; },
       state: () => state,
       cmd: ({ type, value, fallback }) => {
-        if (!['toggle', 'next', 'prev', 'seek', 'filter', 'hint', 'own'].includes(type)) throw new Error('unknown cmd');
+        if (!['toggle', 'pause', 'next', 'prev', 'seek', 'filter', 'hint', 'own'].includes(type)) throw new Error('unknown cmd');
         proc?.stdin.write(JSON.stringify({ type, value, fallback }) + '\n');
         return true;
       },

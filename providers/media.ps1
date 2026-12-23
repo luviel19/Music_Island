@@ -184,6 +184,7 @@ function Invoke-Cmd($c) {
     $s = Get-Session
     if (-not $s) { return }
     switch ($c.type) {
+        'pause'  { [void](Await ($s.TryPauseAsync()) ([bool])) }
         'toggle' { [void](Await ($s.TryTogglePlayPauseAsync()) ([bool])) }
         'next'   { [void](Await ($s.TrySkipNextAsync()) ([bool])) }
         'prev'   { [void](Await ($s.TrySkipPreviousAsync()) ([bool])) }

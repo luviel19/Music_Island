@@ -63,6 +63,7 @@ Providers.register((() => {
     },
 
     setMode() {},
+    pause: () => cmd('pause'),
     toggle() {
       const was = host.isPlaying();
       host.setPlaying(!was); hold = Date.now() + 1200;

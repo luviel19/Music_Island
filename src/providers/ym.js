@@ -263,7 +263,7 @@ Providers.register((() => {
   }, 2000);
 
   function watchEnd() {
-    if (!playback || playback.failed || Q.loadedId !== cur()?.id) return;
+    if (!playback?.wantsPlay || playback.failed || Q.loadedId !== cur()?.id) return;
     const dur = isFinite(audio.duration) ? audio.duration : (cur().durationMs || 0) / 1000;
     if (!dur) return;
     const left = dur - audio.currentTime;
@@ -482,6 +482,16 @@ Providers.register((() => {
       return loadMode('wave', true, null, `track:${t.id}`);
     },
 
+    pendingPlayback: () => !!playback?.wantsPlay && (playback.failed || !Q.loadedId),
+    pause() {
+      cancelRecovery();
+      endXf();
+      audio.pause();
+    },
+    upcoming() {
+      return Q.queue[Q.idx + 1] || (Q.mode === 'fav' && Q.favLoaded >= Q.favIds.length ? Q.queue[0] : null);
+    },
+    fadeAhead() { return pre && !pre.failed && Q.queue[Q.idx + 1]?.id === pre.id ? xfade : 0; },
     toggle() {
       const t = cur();
       if (!t) return loadMode(Q.mode, true);
@@ -528,11 +538,11 @@ Providers.register((() => {
       host.setProgress(ms, playback.track.durationMs);
       saveResume(true);
     },
-    setVolume(v) {
+    setVolume(v,base=v) {
       volume = v;
       if (xf) return; // громкость выставит конец перекрытия
       els.forEach((el) => { el.volume = v; });
-      try { localStorage.setItem('vol', v); } catch { /* ignore */ }
+      try { localStorage.setItem('vol', base); } catch { /* ignore */ }
     },
     async like(on) {
       const t = cur(); if (!t) return;
@@ -588,6 +598,7 @@ Providers.register((() => {
         else { Q.queue = Q.queue.filter((t, i) => !t.smart || i <= Q.idx); if (host.queueOpen()) pushQueue(); }
       } else loadMode('fav', true);
     },
+    localQueue: MusicLibrary.queue(Q, () => { dropPre(); if (host.queueOpen()) pushQueue(); }),
     getQueue: () => pushQueue(),
     playFromQueue: (i) => playIndex(Q.base + i, true),
     trackUrl: (t) => (t.albumId ? `https://music.yandex.ru/album/${t.albumId}/track/${t.id}` : `https://music.yandex.ru/track/${t.id}`),

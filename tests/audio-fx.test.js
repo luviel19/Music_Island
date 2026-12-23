@@ -3,6 +3,25 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Fx = require('../src/audio-fx.js');
 
+test('Визуализатор разделяет басы и высокие частоты, игнорирует постоянную составляющую', () => {
+  for (const count of [7, 28]) {
+    const bins = new Uint8Array(1024);
+    const levels = new Float32Array(count);
+    bins[0] = bins[4] = 255;
+    Fx.spectrumBands(bins, 48000, levels);
+    const bass = levels.indexOf(1);
+    assert.ok(bass >= 0);
+    bins[4] = 0;
+    bins[380] = 255;
+    Fx.spectrumBands(bins, 48000, levels);
+    assert.ok(levels.indexOf(1) > bass);
+    assert.strictEqual(levels[bass], 0);
+    bins[380] = 0;
+    Fx.spectrumBands(bins, 48000, levels);
+    assert.ok(levels.every((level) => level === 0));
+  }
+});
+
 test('10 полос от 31 Гц до 16 кГц', () => {
   assert.deepStrictEqual(Fx.FREQS, [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]);
   assert.strictEqual(Fx.label(16000), '16k');

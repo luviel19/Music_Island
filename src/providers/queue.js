@@ -190,6 +190,8 @@ window.makeQueueProvider = (cfg) => {
       if (cfg.needsAuth?.(mode) && !(await cfg.isAuthed(host))) { host.authRequired(); return; }
       await loadMode(mode, autoplay);
     },
+    pause: () => engine.pause(),
+    upcoming: () => Q.queue[Q.idx + 1],
     toggle() {
       const t = cur();
       if (!t) return loadMode(Q.mode, true);
@@ -206,6 +208,7 @@ window.makeQueueProvider = (cfg) => {
       try { await cfg.like(host, t, on); } catch (e) { t.liked = !on; throw e; }
     },
     toggleShuffle() {},
+    localQueue: MusicLibrary.queue(Q, () => { if (host.queueOpen()) pushQueue(); }),
     getQueue: () => pushQueue(),
     playFromQueue: (i) => play(Q.base + i),
     trackUrl: cfg.trackUrl,

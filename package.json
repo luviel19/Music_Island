@@ -1,6 +1,6 @@
 {
   "name": "music-island",
-  "version": "0.2.19",
+  "version": "0.3.0",
   "description": "Free open-source Dynamic Island music player for Windows: Spotify, Yandex Music, YouTube, SoundCloud and system player",
   "homepage": "https://luviel19.github.io/Music_Island/",
   "repository": { "type": "git", "url": "git+https://github.com/luviel19/Music_Island.git" },
@@ -29,6 +29,8 @@
     },
     "files": [
       "main.js",
+      "desktop/*.js",
+      "vendor/QRCode/**/*",
       "preload.js",
       "security.js",
       "lyrics.js",
@@ -43,7 +45,9 @@
       "assets/tray.png",
       "package.json"
     ],
+    "beforePack": "./scripts/build-audio-watch.js",
     "extraResources": [
+      { "from": "bin/AudioWatch.exe", "to": "bin/AudioWatch.exe" },
       {
         "from": "bin/hysteria.exe",
         "to": "bin/hysteria.exe"

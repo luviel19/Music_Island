@@ -9,10 +9,18 @@ function parseLrc(text) {
   for (const raw of String(text || '').split(/\r?\n/)) {
     const stamps = [...raw.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
     if (!stamps.length) continue;
-    const s = raw.replace(/\[[^\]]*\]/g, '').trim();
+    const body = raw.replace(/\[[^\]]*\]/g, '').trim();
+    // В расширенном LRC метки <мм:сс.дд> стоят перед словами, иногда и в конце строки.
+    const cues = [...body.matchAll(/<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/g)];
+    const s = body.replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, '').trim();
+    const ms = m => Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number((m[3] || '').padEnd(3, '0'));
+    const times = cues.filter((c, i) => body.slice(c.index + c[0].length, cues[i + 1]?.index).trim()).map(ms);
     for (const m of stamps) {
-      const frac = m[3] ? Number(m[3].padEnd(3, '0').slice(0, 3)) : 0;
-      out.push({ t: Number(m[1]) * 60000 + Number(m[2]) * 1000 + frac, s });
+      const row = { t: ms(m), s };
+      if (times.length && times.length === s.split(/\s+/).length) {
+        row.times = times.map(t => t + row.t - ms(stamps[0]));
+      }
+      out.push(row);
     }
   }
   return out.sort((a, b) => a.t - b.t);

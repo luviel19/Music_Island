@@ -41,11 +41,26 @@
   });
   const label = (f) => (f >= 1000 ? `${f / 1000}k` : String(f));
 
-  const api = { FREQS, MAX_DB, PRESETS, flat, clampDb, normBands, normState, label };
+  // Для каждой полосы берём пик амплитуды. Интервалы в герцах логарифмические.
+  function spectrumBands(bins, sampleRate, levels) {
+    const hz = sampleRate / (2 * bins.length);
+    const top = Math.min(16000, sampleRate / 2);
+    let first = Math.max(1, Math.floor(35 / hz));
+    for (let i = 0; i < levels.length; i++) {
+      const high = 35 * Math.pow(top / 35, (i + 1) / levels.length);
+      const end = Math.min(bins.length, Math.max(first + 1, Math.round(high / hz)));
+      let peak = 0;
+      for (let j = first; j < end; j++) peak = Math.max(peak, bins[j]);
+      levels[i] = Math.pow(peak / 255, 1.35);
+      first = end;
+    }
+    return levels;
+  }
+  const api = { FREQS, MAX_DB, PRESETS, flat, clampDb, normBands, normState, label, spectrumBands };
 
   // ── звук (только в окне, в тестах не нужен) ──
   if (typeof window !== 'undefined' && window.AudioContext) {
-    let ctx = null, pre, filters, limiter;
+    let ctx = null, pre, filters, limiter, analyser, bins;
     const sources = new Map(); // <audio> → MediaElementSource
     let state = normState({});
 
@@ -66,6 +81,14 @@
       pre.connect(filters[0]);
       filters.forEach((b, i) => b.connect(filters[i + 1] || limiter));
       limiter.connect(ctx.destination);
+      // Параллельная ветка без выхода на динамики не меняет звучание и громкость.
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.minDecibels = -86;
+      analyser.maxDecibels = -12;
+      analyser.smoothingTimeConstant = .68;
+      bins = new Uint8Array(analyser.frequencyBinCount);
+      limiter.connect(analyser);
       // браузер может приостановить контекст: будим его при каждом запуске звука
       const wake = () => { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); };
       document.addEventListener('pointerdown', wake);
@@ -75,6 +98,7 @@
     function route(src) {
       src.disconnect();
       src.connect(state.on ? pre : ctx.destination);
+      if (!state.on) src.connect(analyser);
     }
     function applyGains() {
       if (!ctx) return;
@@ -101,6 +125,14 @@
       if (ctx && wasOn !== state.on) sources.forEach(route);
     };
     api.get = () => state;
+    api.spectrum = (levels) => {
+      if (!analyser || ctx.state !== 'running') return null;
+      let playing = false;
+      for (const el of sources.keys()) if (!el.paused && !el.ended) { playing = true; break; }
+      if (!playing) return null;
+      analyser.getByteFrequencyData(bins);
+      return spectrumBands(bins, ctx.sampleRate, levels);
+    };
   }
 
   if (typeof module !== 'undefined') module.exports = api;
