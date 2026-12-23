@@ -88,3 +88,64 @@ test('Both clients pair, skip both ways, stop publishing while idle and revoke a
   await until(()=>ph.ui.phase==='idle');
   assert.equal(pc.session.account+ph.session.account,'');
 });
+
+function androidClient(relay,fetcher){
+  return createClient({phone:true,relay,fetcher,render(){},watch:()=>true,raw:async()=>null,execute:async()=>{},snapshot:()=>({style:{}})});
+}
+test('Android joins through the native HTTPS channel and preserves a leading zero',async()=>{
+  const requests=[];
+  const client=androidClient(async(id,op,token,body)=>{
+    requests.push({id,op,token,body});
+    return {status:200,body:JSON.stringify({token:'a'.repeat(64),proof:'0071',expiresIn:180000})};
+  },()=>assert.fail('unexpected browser request'));
+  await client.invite('01234567');
+  assert.equal(client.ui.phase,'confirm');
+  assert.equal(client.ui.proof,'0071');
+  assert.deepEqual(requests,[{id:1,op:'join',token:'',body:'{"code":"01234567"}'}]);
+});
+test('Android retries in WebView only before sending the one-time pairing code',async()=>{
+  let sends=0;
+  const fetcher=async(url,options)=>{
+    sends++;
+    assert.equal(url,'https://music.ltunblock.online/v1/join');
+    assert.equal(options.body,'{"code":"01234567"}');
+    return Response.json({token:'a'.repeat(64),proof:'0456',expiresIn:10000});
+  };
+  const failed=androidClient(async()=>({failure:'timeout',unsent:false}),fetcher);
+  await failed.invite('01234567');
+  assert.equal(sends,0);assert.match(failed.ui.error,/вовремя/);
+  const retry=androidClient(async()=>({failure:'dns',unsent:true}),fetcher);
+  await retry.invite('01234567');
+  assert.equal(sends,1);assert.equal(retry.ui.proof,'0456');
+});
+test('Android reports expired codes, TLS and proxy failures separately',async()=>{
+  const cases=[
+    [{failure:'api',status:404},/Код истёк/],
+    [{failure:'gateway',status:526},/526/],
+    [{failure:'tls',unsent:true},/сертификат/],
+    [{failure:'api',status:429},/Слишком много/],
+    [{status:200,body:'<html>not JSON</html>'},/Неожиданный ответ/]
+  ];
+  for(const [result,expected] of cases){
+    const client=androidClient(async()=>result,()=>assert.fail('no retry'));
+    await client.invite('01234567');
+    assert.equal(client.ui.phase,'idle');assert.match(client.ui.error,expected);
+  }
+});
+test('Android cancels a held poll on closing the remote and keeps the pairing',async()=>{
+  const calls=[];
+  let watching=true,finish;
+  const client=createClient({phone:true,watch:()=>watching,render(){},raw:async(n,op)=>op==='read'?'a'.repeat(64):null,
+    relay:async(id,op)=>{
+      calls.push([id,op]);
+      if(op==='poll')return new Promise(resolve=>{finish=resolve});
+      if(op==='cancel')finish({failure:'aborted'});
+    }});
+  await client.init();
+  client.step();
+  watching=false;client.step();
+  await delay(10);
+  assert.deepEqual(calls,[[1,'poll'],[1,'cancel']]);
+  assert.equal(client.ui.phase,'paired');
+  assert.equal(client.ui.error,'');
+});

@@ -33,6 +33,13 @@ val syncWeb by tasks.registering(Sync::class) {
     }
 }
 
+// Electron, сайт и Android используют один номер релиза.
+val packageJson = groovy.json.JsonSlurper().parse(rootDir.resolve("../package.json")) as Map<*, *>
+val islandVersion = packageJson["version"] as String
+require(islandVersion.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?"""))) {
+    "Некорректная версия в package.json"
+}
+
 android {
     namespace = "com.luviel.musicisland"
     compileSdk = 34
@@ -40,8 +47,8 @@ android {
         applicationId = "com.luviel.musicisland"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.3.1"
+        versionCode = 9
+        versionName = islandVersion
     }
     // При изолированной сборке используем имеющуюся локальную подпись для обновления.
     providers.gradleProperty("localDebugKey").orNull?.let { key ->
@@ -66,4 +73,6 @@ tasks.matching { it.name.matches(Regex("merge.*Assets")) || it.name.contains("li
 
 dependencies {
     implementation("androidx.webkit:webkit:1.10.0")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0@aar")
+    implementation("com.google.zxing:core:3.5.3")
 }

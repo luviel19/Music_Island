@@ -20,6 +20,13 @@ import java.security.MessageDigest
 
 object Connect {
     private const val KEY = "desktopSession"
+    private val invitation = Regex("musicisland://pair[?]cloud=([0-9]{8})")
+    fun cloudCode(raw: String) = invitation.matchEntire(raw)?.groupValues?.get(1)
+    fun invite(ctx: Context, code: String) {
+        Prefs.of(ctx).edit().putString("invite", code)
+            .putLong("inviteUntil", System.currentTimeMillis() + 180000L).apply()
+        IslandHost.command("join")
+    }
     private fun validate(s: JSONObject) {
         val ip=s.getString("ip")
         require(ip.matches(Regex("""(?:10|192\.168|172\.(?:1[6-9]|2[0-9]|3[01]))(?:\.[0-9]{1,3}){2,3}""")))
@@ -98,14 +105,13 @@ class PairActivity:Activity() {
         val dialog=AlertDialog.Builder(this).setTitle("Music Island Connect")
             .setNegativeButton("Отмена"){_,_->finish()}.setOnCancelListener{finish()}
         val data=intent.dataString
-        val cloud=intent.data?.getQueryParameter("cloud")?.takeIf{it.matches(Regex("[0-9]{8}"))}
+        val cloud=Connect.cloudCode(data.orEmpty())
         if(cloud!=null)dialog.setMessage("Связать телефон с ПК через music.ltunblock.online? Код "+cloud.chunked(4).joinToString(" "))
         else if(data==null)dialog.setView(link).setMessage("Вставьте ссылку с доверенного компьютера.")
         else dialog.setMessage("Подключить пульт к ПК "+runCatching{Connect.parse(data).getString("ip")}.getOrDefault("—")+"? Используйте только QR-код со своего компьютера.")
         dialog.setPositiveButton("Подключить"){_,_->
             if(cloud!=null){
-                Prefs.of(this).edit().putString("invite",cloud).putLong("inviteUntil",System.currentTimeMillis()+180000L).apply()
-                IslandHost.command("join")
+                Connect.invite(this,cloud)
                 Toast.makeText(this,"Сверьте цифры в разделе «Устройства» на ПК и телефоне",Toast.LENGTH_LONG).show()
                 finish()
                 return@setPositiveButton

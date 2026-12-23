@@ -258,6 +258,12 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
                 ring.invalidate()
             }
             "mi:vibrate" -> touch.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            "mi:scan" -> runCatching {
+                ctx.startActivity(android.content.Intent(ctx, PairScannerActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure {
+                android.widget.Toast.makeText(ctx, "Не удалось открыть камеру. Введи код вручную.", android.widget.Toast.LENGTH_LONG).show()
+            }
             "mi:recognize","mi:pair" -> runCatching {
                 val activity=if(name=="mi:pair")PairActivity::class.java else SongActivity::class.java
                 ctx.startActivity(android.content.Intent(ctx,activity).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -601,6 +607,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
 
     fun release() {
         hide()
+        bridge.close()
         web.destroy()
     }
 

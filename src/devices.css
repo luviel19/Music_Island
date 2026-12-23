@@ -38,6 +38,8 @@
 .pair-confirm .pair-code{font-size:44px;letter-spacing:9px;padding:9px 0}
 .cancel-pair{display:block;margin:10px auto;color:#d4cbff;padding:7px 30px}
 .endpoint{display:block;color:#a6a4b7;text-align:center;margin-top:6px;letter-spacing:.3px}
+.mobile .l-studio .scan-code{display:block;width:100%;margin:12px 0;font-weight:650;min-height:50px}
+.mobile .l-studio .pair-error{font-size:15px;line-height:1.35;color:#ffccbd;margin:8px 0 0}
 input.digits{width:66%;font-size:20px;letter-spacing:1.5px}
 input.digits::placeholder{font-size:14px;letter-spacing:0}
 .device-key[hidden],.stage-head button[hidden],.device-volume[hidden],.stage-options label[hidden],.stage-message[hidden],.sing-home[hidden]{display:none}

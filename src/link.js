@@ -104,7 +104,8 @@ window.LinkUI=(()=>{
  const entry=$('#toDevices');
  const shown=()=>panel?.isConnected&&island.dataset.state==='studio'&&MI.tab==='link';
  const watching=()=>!!(shown()||MI.remoteStage())&&!window.miIdle&&!document.hidden;
- const link=createIslandLink({phone,raw:host.raw,execute,snapshot,watch:watching,render:draw,notify:MI.notice});
+ const relay=phone?(...args)=>host.raw('studio:relay',...args):null;
+ const link=createIslandLink({phone,raw:host.raw,execute,snapshot,watch:watching,render:draw,notify:MI.notice,relay});
  const ui=link.ui;
  const position=s=>s?Math.min(s.track?.durationMs||86400000,(s.currentMs||0)+(s.playing&&s.at?Math.min(4500,Date.now()-s.at):0)):0;
  let local=false,version='',lastLegacy=0,nextLook=0,display,changing=false;
@@ -123,6 +124,7 @@ window.LinkUI=(()=>{
  }
  function pairing(){
    const cloud=ui.mode==='cloud';
+   const scan=()=>btn('Сканировать QR-код',()=>bridge.send('mi:scan'),'main-button scan-code');
    if(ui.phase==='idle'){
      panel.append(row(...[['cloud','Через интернет'],['lan','По Wi-Fi']].map(([m,title])=>btn(title,()=>link.mode(m),'pill'+(ui.mode===m?' selected':'')))));
      if(cloud){
@@ -133,14 +135,14 @@ window.LinkUI=(()=>{
          const connect=label('Далее',()=>link.invite(code.value.replace(/\s/g,'')));
          code.oninput=()=>{code.value=code.value.replace(/\D/g,'').slice(0,8)};
          code.onkeydown=e=>{if(e.key==='Enter')connect.click()};
-         panel.append(text('На ПК нажми значок устройств → «Показать код». Отсканируй QR камерой или введи цифры.'),row(code,connect));
+         panel.append(text('На ПК открой «Устройства» → «Показать код».'),scan(),row(code,connect));
        }else{
          panel.append(text('Открой пульт на телефоне. Сможешь переключать музыку на обоих устройствах из разных сетей.'),label('Показать код',()=>link.invite(),'main-button'));
        }
        panel.append(el('small','endpoint','music.ltunblock.online'));
      }else{
        section(panel,'Одна локальная сеть');
-       if(phone)panel.append(text('На ПК выбери «По Wi-Fi» и создай QR. Сканируй системной камерой или вставь ссылку.'),btn('Ввести ссылку',()=>bridge.send('mi:pair'),'main-button'));
+       if(phone)panel.append(text('На ПК выбери «По Wi-Fi» и создай QR-код.'),scan(),btn('Ввести ссылку',()=>bridge.send('mi:pair')));
        else if(ui.ips.length){
          const select=el('select');select.style.width='100%';
          for(const a of ui.ips)select.add(new Option(a.name+' · '+a.ip,a.ip));
@@ -163,7 +165,7 @@ window.LinkUI=(()=>{
      panel.append(card);
    }
    if(['waiting','confirm'].includes(ui.phase))panel.append(label('Отменить',()=>link.forget(),'cancel-pair'));
-   if(ui.error)panel.append(text(ui.error));
+   if(ui.error){const note=text(ui.error);note.classList.add('pair-error');note.setAttribute('role','alert');panel.append(note)}
  }
  async function move(toLocal){
    if(changing)return;

@@ -52,6 +52,8 @@ object WebSettings {
  * Площадки (ym, sc, yt, sp, zv) переносятся по одной; пока канал не реализован, интерфейс получает понятную ошибку.
  */
 class WebBridge(private val ctx: Context) {
+    private val relay = ConnectTransport()
+    fun close() = relay.close()
     @Volatile private var latestUpdate: JSONObject? = null
     private val coverCache = HashMap<String, String>()
 
@@ -60,6 +62,19 @@ class WebBridge(private val ctx: Context) {
         fun fail(msg: String) = done(JSONObject().put("ok", false).put("error", msg).toString())
         try {
             when (name) {
+                "studio:relay" -> {
+                    val id = args.getInt(0)
+                    val op = args.getString(1)
+                    if (op == "cancel") {
+                        relay.cancel(id)
+                        ok(true)
+                    } else {
+                        relay.send(id, op, args.optString(2), args.getString(3)) { reply ->
+                            ok(JSONObject().put("status", reply.status).put("body", reply.body)
+                                .put("failure", reply.failure).put("unsent", reply.unsent))
+                        }
+                    }
+                }
                 "studio:account" -> when(args.optString(0)){
                     "read" -> ok(Secrets.get(ctx,"cloudConnect"))
                     "save" -> {

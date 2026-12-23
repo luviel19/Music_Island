@@ -1,26 +1,91 @@
 // The only public endpoint. A connection is initiated explicitly, then resumed from native storage.
-function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetcher=fetch}) {
+function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetcher=fetch,relay=null}) {
   const ui={mode:'cloud',phase:'idle',online:false,peer:null,qr:null,code:'',proof:'',error:'',ips:[],saved:false};
   const base='https://music.ltunblock.online/v1/';
   let token='',generation=0,controller=null,stamp='',online=false,watching=false,observing=false;
   let activeLan=false,duplex=false,tickTime=0,nextStatus=0,busy=false,polling=false;
   let posting=false,lastSig='',lastSent=0,retry=0,nextPoll=0,lastPosition=0;
   const remote=(action,data)=>raw('studio:remote',{action,data});
-  const errorMsg=e=>e?.status===429?'Слишком много попыток. Подождите минуту.':
-    e?.status===404?'Код истёк или уже использован':e?.status===401||e?.status===410?'Сеанс завершён. Подключитесь заново.':
-    e?.status===403?'Проверьте код подтверждения':e?.status===400?'Действие недоступно для этого источника':
-    ui.mode==='lan'?'Проверьте Wi-Fi и плеер на ПК':'Сервер Connect недоступен. Проверьте интернет или выберите Wi-Fi.';
+  const fault=(failure,status=0)=>Object.assign(Error('Connect'),{failure,status});
+  function errorMsg(e){
+    if(ui.mode==='lan')return 'Проверь Wi-Fi и плеер на ПК.';
+    switch(e.failure){
+      case 'storage':return 'Связь подтверждена, но Android не сохранил привязку. Открой приложение снова.';
+      case 'dns':return 'Не удалось найти music.ltunblock.online. Проверь DNS или смени сеть.';
+      case 'tls':return 'Не удалось проверить сертификат Connect. Проверь дату и время на устройстве.';
+      case 'timeout':return 'Connect не ответил вовремя. Повтори попытку. Если ПК уже ждёт подтверждения, покажи новый код.';
+      case 'gateway':return 'Прокси вернул HTTP '+e.status+'. Проверь доступ к music.ltunblock.online в этой сети.';
+      case 'response':return 'Неожиданный ответ Connect. Проверь, что сеть не требует входа.';
+      case 'bridge':return 'Android не смог выполнить запрос Connect. Перезапусти остров.';
+      case 'busy':return 'Подожди завершения подключения.';
+    }
+    if(e.status===429)return 'Слишком много попыток. Подожди минуту.';
+    if(e.status===404)return 'Код истёк или уже использован. Запроси новый на ПК.';
+    if(e.status===401||e.status===410)return 'Сеанс завершён. Подключись заново.';
+    if(e.status===403)return 'Проверь код подтверждения.';
+    if(e.status===400)return 'Действие недоступно для этого источника.';
+    if(e.status)return 'Connect вернул HTTP '+e.status+'. Повтори попытку позже.';
+    return 'Не удалось подключиться к music.ltunblock.online. Проверь сеть и повтори попытку.';
+  }
+  let requestId=0;
+  async function androidApi(op,payload,signal){
+    const id=++requestId;
+    let timer,cancel;
+    try{
+      const stopped=new Promise((_,reject)=>{
+        cancel=()=>{
+          reject(fault(signal?.aborted?'aborted':'timeout'));
+          void relay(id,'cancel').catch(()=>{});
+        };
+        timer=setTimeout(cancel,op==='poll'||op==='run'?39000:32000);
+        signal?.addEventListener('abort',cancel,{once:true});
+      });
+      const result=await Promise.race([relay(id,op,token,payload).catch(()=>{throw fault('bridge')}),stopped]);
+      if(!result)throw fault('bridge');
+      if(result.failure){
+        const err=fault(result.failure,result.status);
+        // Only fall back when the request body could not have reached the server.
+        err.unsent=result.unsent===true;
+        throw err;
+      }
+      if(result.status!==200)throw fault('gateway',result.status);
+      try{return JSON.parse(result.body)}catch{throw fault('response')}
+    }finally{
+      clearTimeout(timer);
+      signal?.removeEventListener('abort',cancel);
+    }
+  }
   async function api(op,body={},signal){
+    if(signal?.aborted)throw fault('aborted');
+    const payload=JSON.stringify(body);
+    if(phone&&relay){
+      try{return await androidApi(op,payload,signal)}
+      catch(e){
+        if(!e.unsent||signal?.aborted||!['dns','network','connect','timeout'].includes(e.failure))throw e;
+        // A browser with its own resolver may still be able to reach Connect.
+        try{return await webApi(op,payload,signal)}catch(fallback){throw fallback.status?fallback:e}
+      }
+    }
+    return webApi(op,payload,signal);
+  }
+  async function webApi(op,payload,signal){
     const c=new AbortController(),abort=()=>c.abort();
     signal?.addEventListener('abort',abort,{once:true});
-    const timer=setTimeout(abort,op==='poll'||op==='run'?20500:8200);
+    const timer=setTimeout(abort,op==='poll'||op==='run'?26000:18000);
     try {
       const headers={'Content-Type':'application/json'};
       if(token)headers.Authorization='Bearer '+token;
-      const response=await fetcher(base+op,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',
+      const response=await fetcher(base+op,{method:'POST',headers,body:payload,credentials:'omit',
         redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:c.signal});
-      if(!response.ok)throw Object.assign(Error('Connect'),{status:response.status});
+      if(!response.ok){
+        const json=response.headers?.get('content-type')?.includes('application/json');
+        throw fault(json?'api':'gateway',response.status);
+      }
       return await response.json();
+    }catch(e){
+      if(c.signal.aborted)throw fault(signal?.aborted?'aborted':'timeout');
+      if(e instanceof SyntaxError)throw fault('response');
+      throw e;
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
   }
   function stop(){
@@ -33,8 +98,8 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     ui.phase='paired';ui.qr=null;ui.code='';ui.proof='';ui.saved=true;ui.error='';retry=nextPoll=0;
   }
   async function save(){
-    const saved=await raw('studio:account','save',token);
-    if(!saved)throw Error('Не удалось сохранить привязку');
+    const saved=await raw('studio:account','save',token).catch(()=>false);
+    if(!saved)throw fault('storage');
     paired();
   }
   async function forget(local=false){
@@ -106,7 +171,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
       render();
     }catch(e){
       if(g!==generation||c.signal.aborted)return;
-      if(e.status===401||e.status===410){await forget(true);ui.error=errorMsg(e);render();return}
+      if(e.failure==='api'&&(e.status===401||e.status===410)){await forget(true);ui.error=errorMsg(e);render();return}
       ui.online=online=false;watching=false;ui.peer=null;ui.error=errorMsg(e);
       nextPoll=Date.now()+Math.min(20000,1000*2**Math.min(5,retry++));render();
     }finally{
@@ -156,7 +221,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
       }
     }catch(e){
       if(g===generation){
-        if([401,410].includes(e.status)||Date.now()>ui.until){await forget(true)}
+        if((e.failure==='api'&&[401,410].includes(e.status))||Date.now()>ui.until){await forget(true)}
         ui.error=errorMsg(e);ui.online=false;nextStatus=Date.now()+3200;render();
       }
     }finally{busy=false}
