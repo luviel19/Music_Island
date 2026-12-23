@@ -210,6 +210,13 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         if(attached)command(if(visible)"drawing:on" else "drawing:off")
         syncRing()
     }
+    // A mobile data/Wi-Fi handoff can leave the old HTTPS request hanging.
+    private val networks = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+    private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            handler.post { if (attached) command("network:online") }
+        }
+    }
     private val screenReceiver=object:android.content.BroadcastReceiver(){
         override fun onReceive(context:Context,intent:android.content.Intent){updateDrawing()}
     }
@@ -586,6 +593,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             val filter=android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply{addAction(android.content.Intent.ACTION_SCREEN_ON)}
             if(Build.VERSION.SDK_INT>=33)ctx.registerReceiver(screenReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
             else ctx.registerReceiver(screenReceiver,filter)
+            runCatching { networks.registerDefaultNetworkCallback(networkCallback) }
             web.loadUrl("$ORIGIN/app/index.html")
         } catch (_: Exception) { /* нет разрешения на оверлей */ }
     }
@@ -595,6 +603,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
 
     fun hide() {
         if (!attached) return
+        runCatching { networks.unregisterNetworkCallback(networkCallback) }
         runCatching{ctx.unregisterReceiver(screenReceiver)}
         drawing=null;ringOn=false;syncRing()
         try { wm.removeView(probe) } catch (_: Exception) {}

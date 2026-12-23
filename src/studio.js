@@ -64,13 +64,14 @@ window.MI = (() => {
     const active=T.playing && P?.caps?.eq!==false && window.AudioFx?.spectrum?.(bands);
     if(!active) for(let j=0;j<28;j++) bands[j]=T.playing?.16+.52*Math.abs(Math.sin(j*.47+performance.now()/480)*Math.cos(j*.8+performance.now()/330)):.016;
   }
-  const header={look:'Оформление',player:'Управление',stats:'Статистика',history:'История',link:'Устройства'};
+  const header={look:'Оформление',player:'Настройки плеера',stats:'Итоги',history:'История',link:'Устройства'};
   function open(which='look') {
-    tab=which;
+    tab=Object.hasOwn(header,which)?which:'look';
     setOpen(true); setSub('studio'); render();
   }
   function state(st) {
     if(st!=='studio') {
+      delete panel.dataset.page;
       preview=null;
       if(panel.contains(document.activeElement))document.activeElement.blur();
       if(panel.childNodes.length)panel.replaceChildren();
@@ -86,30 +87,84 @@ window.MI = (() => {
     if(st!=='compact')island.classList.remove('vol-hud');
   }
   function field(placeholder,value=''){
-    const input=$el('input','studio-field');input.placeholder=placeholder;input.value=value;
+    const input=$el('input','studio-field');input.placeholder=placeholder;input.ariaLabel=placeholder;input.value=value;
     input.onfocus=()=>{S.busy=true;bridge.send('win:focusable',true)};
     input.onpointerdown=()=>bridge.send('win:focusable',true);
     input.onblur=()=>{S.busy=false;bridge.send('win:focusable',false)};
     input.onkeydown=e=>{if(e.key==='Escape')input.blur()};
     return input;
   }
-  function section(root,text){root.append($el('h4','',text))}
-  function toggle(root,name,value,on) {
-    const b=btn(name,async()=>{value=!value;await on(value);b.setAttribute('aria-pressed',String(value))},'opt');
-    b.setAttribute('aria-pressed',String(!!value));b.append($el('i'));root.append(b);
+  function section(root,text,glyph){
+    const h=$el('h4','',text);
+    if(glyph)h.insertAdjacentHTML('afterbegin',icon(glyph));
+    root.append(h);
   }
+  function toggle(root,name,value,on) {
+    const b=btn(name,async()=>{
+      if(b.disabled)return;
+      b.disabled=true;
+      try{
+        const next=b.getAttribute('aria-pressed')!=='true';
+        await on(next);
+        b.setAttribute('aria-pressed',String(next));
+        preview?.sync(0,bands,true);
+      }finally{b.disabled=false}
+    },'opt');
+    b.setAttribute('aria-pressed',String(!!value));b.append($el('i'));root.append(b);return b;
+  }
+  function setting(root,name,key,initial=true){
+    const b=toggle(root,name,S.settings[key]??initial,on=>host.setSetting({[key]:on}));
+    b.dataset.setting=key;
+  }
+  function choose(root,name,key,choices,initial) {
+    const row=$el('label','setting-choice',name), select=$el('select');
+    for(const [id,title] of Object.entries(choices))select.add(new Option(title,id));
+    select.dataset.setting=key;
+    select.value=S.settings[key]??initial;
+    select.onchange=async()=>{
+      select.disabled=true;
+      try{await host.setSetting({[key]:select.value})}
+      catch(e){select.value=S.settings[key]??initial;notice(e.message)}
+      finally{select.disabled=false}
+    };
+    row.append(select);root.append(row);
+  }
+  function actionButton(title,fn,glyph,cls='action-row'){
+    const b=btn(title,fn,cls);
+    b.insertAdjacentHTML('afterbegin',icon(glyph));
+    if(cls==='action-row')b.insertAdjacentHTML('beforeend',icon('chevron'));
+    return b;
+  }
+  const pages={look:'Стиль',player:'Плеер',stats:'Итоги',history:'История',link:'Пульт'};
   function render(keep=false) {
     if(island.dataset.state!=='studio')return;
     const top=keep?$('.pane',panel)?.scrollTop||0:0;
+    const changed=panel.dataset.page!==tab;
     if(panel.contains(document.activeElement))document.activeElement.blur();
     preview=null;
-    const bar=$el('div','studio-bar'),goBack=btn('',()=>back()||setSub('expanded'),'ib');goBack.innerHTML=icon('back');goBack.title='К плееру';
-    const close=btn('×',()=>{if(!back())setOpen(false)},'ib close-studio');close.title='Свернуть';
-    bar.append(goBack,$el('b','',header[tab]),close);
-    const tabs=$el('div','studio-tabs');
-    for(const [id,t] of Object.entries({look:'Стиль',player:'Плеер',stats:'Итоги',history:'История',link:'Пульт'})) tabs.append(btn(t,()=>{tab=id;render()},id===tab?'sel':''));
-    const body=$el('div','pane'),msg=$el('div');msg.id='studioNote';msg.hidden=true;
-    panel.replaceChildren(bar,tabs,body,msg);
+    const bar=$el('div','studio-bar'),goBack=btn('',()=>back()||setSub('expanded'),'ib');
+    goBack.innerHTML=icon('back');goBack.title=goBack.ariaLabel='К плееру';
+    const close=btn('',()=>setOpen(false),'ib close-studio');
+    close.innerHTML=icon('close');close.title=close.ariaLabel='Свернуть остров';
+    const title=$el('b','',header[tab]);title.id='studio-heading';
+    bar.append(goBack,title,close);
+    const tabs=$el('nav','studio-tabs');
+    tabs.ariaLabel='Разделы настроек';
+    for(const [id,t] of Object.entries(pages)){
+      const b=btn(t,e=>{
+        if(tab===id){$('.pane',panel).scrollTo({top:0,behavior:motion?'smooth':'instant'});return}
+        tab=id;render();
+        if(e.detail===0)$('.sel',panel).focus({preventScroll:true});
+      },id===tab?'sel':'');
+      b.dataset.page=id;
+      if(tab===id)b.setAttribute('aria-current','page');
+      b.insertAdjacentHTML('afterbegin',icon(id==='link'?'devices':id));tabs.append(b);
+    }
+    const body=$el('div',changed&&motion?'pane reveal-page':'pane'),msg=$el('div');
+    body.setAttribute('role','region');body.setAttribute('aria-labelledby',title.id);
+    msg.id='studioNote';msg.hidden=true;msg.setAttribute('role','status');
+    panel.dataset.page=tab;
+    panel.replaceChildren(bar,body,tabs,msg);
     if(tab==='look')look(body);
     if(tab==='player')options(body);
     if(tab==='stats')summary(body);
@@ -118,25 +173,67 @@ window.MI = (() => {
     body.scrollTop=top;
   }
   function look(body) {
-    const themes=$el('div','styles');
-    for(const [k,v] of Object.entries(SoundArt.themes)){
-      const opt=btn(v,()=>{pref.theme=k;apply();render(true)},k===pref.theme?'chosen':'');
-      const pic=$el('i');pic.dataset.sample=k;
-      if(k==='cover'&&T.track?.cover){const im=$el('img');im.src=T.track.cover;pic.append(im)}
-      opt.prepend(pic); themes.append(opt);
+    preview=SettingsArt.preview(body,pref,$el);
+    const addChoices=(title,key,list,cls)=>{
+      section(body,title);
+      const group=$el('div',cls);
+      group.setAttribute('role','group');group.ariaLabel=title;
+      for(const [id,label] of Object.entries(list)){
+        const opt=btn(label,()=>{
+          pref[key]=id;
+          apply();
+          for(const node of group.children)node.setAttribute('aria-pressed',String(node===opt));
+          preview?.sync(performance.now(),bands,true);
+        },'sample-choice');
+        opt.setAttribute('aria-pressed',String(pref[key]===id));
+        opt.dataset.value=id;
+        if(key==='theme'){
+          const pic=$el('i');pic.dataset.sample=id;
+          if(id==='cover')pic.append(preview.themeCover);
+          opt.prepend(pic);
+        }else opt.prepend(SettingsArt.sample(id));
+        group.append(opt);
+      }
+      body.append(group);
+    };
+    addChoices('Тема острова','theme',{cover:'Обложка',glass:'Стекло',neon:'Неон',amoled:'AMOLED',aurora:'Аврора',vinyl:'Винил',particles:'Искры'},'styles');
+    addChoices('Визуализатор','viz',SoundArt.modes,'viz-list');
+    sample();preview.sync(0,bands,true);
+    const more=actionButton('Фон и эффекты',()=>{
+      body.scrollTo({top:body.scrollHeight,behavior:motion?'smooth':'instant'});
+      $('.backdrops [aria-pressed=true]',body)?.focus({preventScroll:true});
+    },'chevron','jump-effects');
+    $('h4',body).append(more);
+    section(body,'Фон');
+    const backgrounds=$el('div','flex backdrops');
+    for(const [id,title] of Object.entries({cover:'Обложка',colors:'Палитра',graphite:'Графит',black:'Чёрный'})){
+      const opt=btn(title,async()=>{
+        await host.setSetting({backdrop:id});
+        syncSettings(S.settings);
+      });
+      opt.dataset.backdropChoice=id;
+      opt.setAttribute('aria-pressed',String((S.settings.backdrop||'cover')===id));
+      backgrounds.append(opt);
     }
-    body.append(themes);
-    section(body,'Визуализатор');
-    const strip=$el('div','viz-list');preview=[];
-    for (const [k,v] of Object.entries(SoundArt.modes)){
-      const opt=btn(v,()=>{pref.viz=k;apply();render(true)},k===pref.viz?'chosen':'');
-      const cv=$el('canvas');cv.width=184;cv.height=70;
-      preview.push([cv,k]);opt.prepend(cv);strip.append(opt);
-    }
-    body.append(strip);
+    body.append(backgrounds);
+    section(body,'Эффекты и текст');
     toggle(body,'Только обложка и спектр',pref.minimal,on=>{pref.minimal=on;apply()});
     if(phone)toggle(body,'Свет вокруг камеры',pref.ring,on=>{pref.ring=on;apply()});
-    toggle(body,'Мини-караоке',S.settings.miniLyrics,on=>host.setSetting({miniLyrics:on}));
+    setting(body,'Мини-караоке','miniLyrics',false);
+    setting(body,'Пульсация под бас','pulse');
+    setting(body,'Анимации острова','motion');
+  }
+  function syncSettings(settings){
+    if(island.dataset.state!=='studio')return;
+    for(const item of panel.querySelectorAll('[data-setting]')){
+      const value=settings[item.dataset.setting];
+      if(value===undefined)continue;
+      if(item.tagName==='SELECT')item.value=value;
+      else item.setAttribute('aria-pressed',String(value));
+    }
+    for(const item of panel.querySelectorAll('[data-backdrop-choice]')){
+      item.setAttribute('aria-pressed',String(item.dataset.backdropChoice===(settings.backdrop||'cover')));
+    }
   }
   function fmtTime(ms){const secs=Math.floor(ms/1000);return secs<60?secs+' с':(secs>=3600?Math.floor(secs/3600)+' ч ':'')+Math.floor(secs/60%60)+' мин'}
   function setTimer(mins) {
@@ -161,29 +258,47 @@ window.MI = (() => {
   setInterval(clock,300);
   const actions={toggle:'Пауза',next:'Дальше',prev:'Назад',like:'Лайк',queue:'Очередь',mini:'Мини-караоке',full:'Большой плеер',stats:'Итоги',volumeUp:'Громче',volumeDown:'Тише',sleep:'Таймер 30 мин',history:'История',look:'Оформление'};
   function options(body) {
-    body.append(btn(phone?'Полноэкранный плеер':'Открыть большой плеер',immersive,'main-button'));
-    section(body,'Таймер сна');
+    if(!screen)body.append(actionButton(phone?'Полноэкранный плеер':'Открыть большой плеер',()=>immersive(),'expand'));
+    const sleep=$el('div','sleep-panel');
+    section(sleep,'Таймер сна','moon');
     const row=$el('div','flex');
     for(const m of [10,20,30,45,60])row.append(btn(m+' мин',()=>setTimer(m)));
-    body.append(row);
-    if(timer){const b=btn('Отменить',()=>setTimer(0)),time=$el('span');time.id='remaining';const box=$el('div','flex');box.append(time,b);body.append(box)}
-    else body.append($el('p','muted','За 20 секунд звук плавно стихнет, если источник поддерживает регулировку громкости.'));
+    sleep.append(row);
+    if(timer){
+      const b=btn('Отменить',()=>setTimer(0)),time=$el('span');time.id='remaining';
+      time.textContent='Осталось '+fmt(Math.ceil(Math.max(0,timer-Date.now())/1000));
+      const box=$el('div','flex');box.append(time,b);sleep.append(box)
+    }else if(P?.caps.volume!==false)sleep.append($el('p','muted','За 20 секунд до паузы громкость плавно снизится.'));
+    body.append(sleep);
+    section(body,'Воспроизведение');
+    setting(body,'Следующий трек за 8 секунд','previewNext');
     if(phone){
       toggle(body,'Вибрация при управлении',pref.haptic,on=>{pref.haptic=on;apply();vibrate()});
-      body.append(btn('Узнать песню рядом',()=>bridge.send('mi:recognize'),'main-button'));
-      body.append($el('p','muted','Смахни обложку влево или вправо, чтобы сменить трек. Два касания ставят лайк, удержание открывает очередь.'));
+      body.append(actionButton('Узнать песню рядом',()=>bridge.send('mi:recognize'),'mic'));
+      section(body,'Жесты');
+      body.append($el('p','muted','Смахни обложку вбок для смены трека. Два касания ставят лайк, удержание открывает очередь.'));
     } else {
-      toggle(body,'Игровой режим в полноэкранных окнах',pref.game,on=>{pref.game=on;apply();window.LinkUI?.desktop()});
+      setting(body,'Пауза при отключении наушников','pauseOnUnplug');
       toggle(body,'Приглушать при разговоре',pref.duck,on=>{pref.duck=on;apply();window.LinkUI?.desktop()});
-      toggle(body,'Показывать громкость Windows',pref.output,on=>{pref.output=on;apply();window.LinkUI?.desktop()});
-      toggle(body,'Поверх всех окон',S.settings.alwaysOnTop,on=>host.setSetting({alwaysOnTop:on}));
-      body.append(btn('Выбрать экран для плеера',()=>host.raw('studio:screen'),'main-button'));
+      toggle(body,'Громкость Windows на острове',pref.output,on=>{pref.output=on;apply();window.LinkUI?.desktop()});
+      section(body,'Окно и управление');
+      choose(body,'Двойной клик','doubleClick',{toggle:'Пауза или пуск',next:'Следующий трек',prev:'Предыдущий трек',like:'Лайк',queue:'Очередь',mini:'Мини-караоке',none:'Без действия'},'toggle');
+      toggle(body,'Игровой режим в полноэкранных окнах',pref.game,on=>{pref.game=on;apply();window.LinkUI?.desktop()});
+      setting(body,'Поверх всех окон','alwaysOnTop');
+      setting(body,'Притягивать к краям экрана','magnetic');
+      setting(body,'Раскрывать при наведении','hoverExpand');
+      setting(body,'Закрепить положение','lockPosition',false);
+      body.append(actionButton('Выбрать экран для плеера',()=>host.raw('studio:screen'),'monitor'));
       window.LinkUI?.controls(body,actions);
     }
     section(body,'Данные на этом устройстве');
     toggle(body,'История и статистика',pref.history,on=>{pref.history=on;apply();library.update(S.source,null,false,0)});
-    const clear=btn('Очистить историю',()=>{if(!clear.dataset.armed){clear.textContent='Подтвердить очистку';clear.dataset.armed='1';return}library.clear();render(true);notice('История очищена')});
+    const clear=actionButton('Очистить историю',()=>{if(!clear.dataset.armed){clear.textContent='Подтвердить очистку';clear.dataset.armed='1';return}library.clear();render(true);notice('История очищена')},'trash','pill danger');
     body.append(clear);
+  }
+  function empty(root,glyph,title,text){
+    const box=$el('div','empty-view');
+    box.innerHTML=icon(glyph);box.append($el('b','',title),$el('p','muted',text));root.append(box);
   }
   function summary(body){
     record();
@@ -194,13 +309,13 @@ window.MI = (() => {
     const rows=library.all().filter(r=>r.ms>=1000&&(!period||r.start>=+date));
     const s=MusicLibrary.stats(rows);
     body.append(options);
-    if(!rows.length){body.append($el('p','muted',pref.history?'Включи песню. Здесь появятся минуты, любимые треки и активность по часам.':'История отключена во вкладке «Плеер».'));return}
+    if(!rows.length){empty(body,'stats','Пока нет статистики',pref.history?'Включи музыку, чтобы увидеть время прослушивания и любимые треки.':'Включи историю во вкладке «Плеер».');return}
     const big=$el('div','big-stat');
     big.append($el('b','',fmtTime(s.time)),$el('span','','Прослушиваний '+rows.length+'  ·  Пропусков '+s.skips));
     const bars=$el('div','hours'),max=Math.max(...s.hours);
     s.hours.forEach((v,i)=>{const a=$el('i');a.style.height=Math.max(4,100*v/max)+'%';a.title=i+' ч · '+fmtTime(v);bars.append(a)});
     const labels=$el('div','hour-axis');for(const h of ['00','06','12','18','24'])labels.append($el('span','',h));
-    body.append(big,bars,labels);
+    const chart=$el('div','activity-chart');chart.append(big,bars,labels);body.append(chart);
     body.append(btn(phone?'Поделиться карточкой':'Копировать карточку',async()=>{
       await host.raw('studio:share',SoundArt.card(rows,periods[period],ACC));notice(phone?'Выбери приложение':'Карточка скопирована');
     },'main-button'));
@@ -235,7 +350,7 @@ window.MI = (() => {
     function show(){
       const items=library.all().filter(r=>(!filter||MusicLibrary.day(r.start)===filter)&&[r.title,r.artists].join(' ').toLowerCase().includes(query.toLowerCase()));
       list.replaceChildren();let visible=0,day='';
-      if(!items.length)list.append($el('p','muted','Нет прослушиваний за этот период.'));
+      if(!items.length)empty(list,'history',filter||query?'Ничего не найдено':'История пуста',filter||query?'Проверь название или выбери другую дату.':pref.history?'Здесь появятся треки, которые ты слушаешь.':'Включи историю во вкладке «Плеер».');
       function more(){
         for(const item of items.slice(visible,visible+60)){
           const d=new Date(item.start);
@@ -289,7 +404,7 @@ window.MI = (() => {
     stageRemote=opts.remote===true;
     setOpen(true);setSub('stage');
     if(island.dataset.state!=='stage')return;
-    full.innerHTML='<div class="stage-head"><button aria-label="Выйти из плеера">'+icon('back')+'</button><b></b><button aria-label="Размер текста" class="sing-size">Аа</button><button aria-label="Настройки">•••</button></div><div class="record"><img alt=""><canvas width="460" height="128"></canvas></div><div class="stage-meta"><b></b><small></small></div><button class="stage-lyric"></button><div class="sing-box"></div><div class="stage-seek"><input type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="stage-times"><span></span><span></span></div></div><div class="stage-controls"></div><div class="stage-options"></div><div class="stage-message" hidden></div>';
+    full.innerHTML='<div class="stage-head"><button aria-label="Выйти из плеера">'+icon('back')+'</button><b></b><button aria-label="Размер текста" class="sing-size">Аа</button><button aria-label="Настройки">'+icon('settings')+'</button></div><div class="record"><img alt=""><canvas width="460" height="128"></canvas></div><div class="stage-meta"><b></b><small></small></div><button class="stage-lyric"></button><div class="sing-box"></div><div class="stage-seek"><input type="range" min="0" max="1000" value="0" aria-label="Перемотка"><div class="stage-times"><span></span><span></span></div></div><div class="stage-controls"></div><div class="stage-options"></div><div class="stage-message" hidden></div>';
     const get=sel=>$(sel,full),tools=get('.stage-controls');
     const transport=[];
     for(const [id,title,action] of [['heart','Лайк','like'],['next','Предыдущий трек','prev'],['play','Пауза','toggle'],['next','Следующий трек','next'],['list','Очередь','queue']]){
@@ -319,6 +434,14 @@ window.MI = (() => {
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&screen&&!e.target.closest('input')){e.preventDefault();e.stopImmediatePropagation();back()}
   },true);
+  function setSlider(input,value){
+    if(value!=null&&!input.matches(':active'))input.value=value;
+    const fill=(100*Number(input.value)/Number(input.max)).toFixed(2)+'%';
+    if(input.style.getPropertyValue('--fill')!==fill)input.style.setProperty('--fill',fill);
+  }
+  island.addEventListener('input',e=>{
+    if(e.target.matches('.deck input[type=range],.l-stage input[type=range]'))setSlider(e.target);
+  });
   function drawStage(change=false){
     if(!screen||S.sub!=='stage')return;
     const view=screen, r=stageRemote?LinkUI.peer():null, lost=stageRemote&&!r;
@@ -338,7 +461,7 @@ window.MI = (() => {
     else label(view.line,lyricData.words||'Показать текст песни');
     const ctl=view.transport,vol=stageRemote?r?.volume:P?.caps.volume===false?null:T.volume;
     view.speaker.hidden=vol==null;
-    if(vol!=null&&!view.volume.matches(':active'))view.volume.value=Math.round(vol*100);
+    if(vol!=null)setSlider(view.volume,Math.round(vol*100));
     ctl[0].disabled=stageRemote?!r?.canLike:!t||P?.caps.like===false;
     ctl[0].classList.toggle('favorite',!!(stageRemote?r?.liked:T.liked));
     ctl[4].disabled=!stageRemote&&P?.caps.queue===false;
@@ -349,7 +472,7 @@ window.MI = (() => {
     }
     view.seek.disabled=!duration||lost||(stageRemote&&!r?.canSeek);
     if(!view.seek.matches(':active')){
-      view.seek.value=Math.round(1000*pos/(duration||1));label(view.pos,fmt(pos/1000));
+      setSlider(view.seek,Math.round(1000*pos/(duration||1)));label(view.pos,fmt(pos/1000));
     }
     label(view.dur,fmt(duration/1000));
     if(!singing&&!stageRemote&&(change||playing||view.paintedPlaying!==playing)){
@@ -439,7 +562,8 @@ window.MI = (() => {
   }
   function command(name,arg){
     if(name==='join'||name==='lan'){window.LinkUI?.pairEvent(name);return true}
-    if(name==='drawing'){window.miIdle=arg==='off';document.documentElement.classList.toggle('sleeping',window.miIdle);return true}
+    if(name==='network'){window.LinkUI?.resume(true);return true}
+    if(name==='drawing'){window.miIdle=arg==='off';document.documentElement.classList.toggle('sleeping',window.miIdle);if(!window.miIdle)window.LinkUI?.resume();return true}
     if(name==='studio'){open(arg);return true}
     if(name==='full'){immersive();return true}
     if(name==='volumeUp'||name==='volumeDown'){if(P.caps.volume!==false)setVol(T.volume+(name==='volumeUp'?.05:-.05));return true}
@@ -469,17 +593,15 @@ window.MI = (() => {
     if(!show || (!T.playing&&!(stageRemote&&LinkUI.peer()?.playing)&&now-vizTime<300))return;
     vizTime=now;
     if(preview||mirror||(st==='stage'&&!singing&&!stageRemote)||pref.theme==='particles'||pref.ring)sample();
-    if(preview)for(const [cv,k] of preview){
-      const ctx=cv.getContext('2d');ctx.clearRect(0,0,184,70);SoundArt.paint(ctx,k,bands,184,70,motion?now:0,ACC);
-    }
+    if(preview)preview.sync(motion?now:0,bands);
     if(st==='stage')drawStage(false);
     if(mirror)bridge.send('studio:mirror',{title:T.track?.title,artist:T.track?.artists,cover:T.track?.cover,words:Lyrics.current(),
       bands:Array.from(bands),color:ACC,mode:pref.viz,playing:T.playing,position:posNow(),duration:T.dur});
     ambient(now);
     if(phone&&pref.ring)bridge.send('mi:beat',String(ACC),bands[1]*.5+bands[2]*.5);
   },phone?95:65);
-  return {state,open,back,remoteStage:()=>stageRemote&&S.sub==='stage',render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
+  return {state,open,back,syncSettings,remoteStage:()=>stageRemote&&S.sub==='stage',render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
     pinned:()=>S.open&&(!!screen||S.sub==='studio'),moved:()=>Date.now()<dragEnd,consumeClick:e=>phone&&Date.now()<suppress&&!!zone(e),
     needsLyrics:()=>mirror||S.sub==='stage'||window.LinkUI?.lyricMode(),prefs,setPrefs,
-    gain:()=>duck*fade, options:pref, ui:{btn,section,toggle,el:$el,field}, get tab(){return tab}};
+    gain:()=>duck*fade, options:pref, ui:{btn,section,toggle,el:$el,field,setSlider}, get tab(){return tab}};
 })();

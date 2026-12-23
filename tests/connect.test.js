@@ -149,3 +149,88 @@ test('Android cancels a held poll on closing the remote and keeps the pairing',a
   assert.equal(client.ui.phase,'paired');
   assert.equal(client.ui.error,'');
 });
+
+test('Connect restores an unchanged paused track after a timeout without pairing again', async()=>{
+  const polls=[], track={id:'45',title:'Пауза',source:'ym'};
+  const client=createClient({phone:true,watch:()=>true,render(){},
+    raw:async(n,op)=>{assert.equal(op,'read');return '1'.repeat(64)},
+    relay:async(id,op,token,payload)=>{
+      assert.equal(op,'poll');
+      const body=JSON.parse(payload);
+      polls.push(body);
+      if(polls.length===2)return {failure:'timeout'};
+      return {status:200,body:JSON.stringify({online:true,watching:false,stamp:'same',
+        state:body.stamp==='same'?undefined:{track,playing:false}})};
+    }});
+  await client.init();client.step();
+  await until(()=>client.ui.peer);
+  client.step();
+  await until(()=>client.ui.error);
+  assert.equal(client.ui.phase,'paired');
+  assert.doesNotMatch(client.ui.error,/код/);
+  client.retry();
+  await until(()=>client.ui.peer);
+  assert.equal(client.ui.peer.track.id,track.id);
+  assert.equal(polls[2].stamp,'');
+  assert.equal(client.ui.checking,false);
+  assert.equal(client.ui.error,'');
+});
+
+test('a network change replaces the held poll, never replays commands and ignores late replies',async()=>{
+  let finish, polls=0,commands=0;
+  const client=createClient({phone:false,watch:()=>true,render(){},
+    raw:async()=> '2'.repeat(64),execute:async()=>{commands++},
+    fetcher:async(url,{body})=>{
+      assert.match(url,/\/poll$/);
+      if(++polls===1)return new Promise(resolve=>{finish=resolve});
+      assert.equal(JSON.parse(body).stamp,'');
+      return Response.json({stamp:'new',online:true,state:{playing:true}});
+    }});
+  await client.init();client.step();client.resume(true);
+  finish(Response.json({stamp:'old',online:false,job:{action:'next'}}));
+  await delay(10);client.step();
+  await until(()=>client.ui.online);
+  assert.equal(polls,2);
+  assert.equal(commands,0);
+  assert.equal(client.ui.peer.playing,true);
+});
+
+
+test('two paired clients automatically recover both directions through the v1 relay after network loss',async t=>{
+  const request=await server(t),received=[];
+  let offline=false, saves=0;
+  const make=phone=>createClient({
+    phone,watch:()=>true,render(){},
+    raw:async(n,op)=>{
+      if(n==='studio:account'&&op==='save'){saves++;return true}
+      if(n==='studio:account'&&op==='clear')assert.fail('lost pairing');
+    },
+    fetcher:(url,options)=>{
+      if(offline&&url.endsWith('/poll'))throw TypeError('network offline');
+      return request(url,options);
+    },
+    execute:async cmd=>received.push([phone,cmd.action]),
+    snapshot:()=>({track:{source:'ym',id:phone?'1':'2'},playing:false,currentMs:23000,style:{}})
+  });
+  const pc=make(false),phone=make(true);
+  await Promise.all([pc.init(),phone.init()]);
+  const tick=setInterval(()=>{pc.step();phone.step()},30);
+  t.after(()=>clearInterval(tick));
+  await pc.invite();await phone.invite(pc.ui.code);
+  await until(()=>pc.ui.phase==='confirm');
+  await pc.approve();
+  await until(()=>pc.ui.peer&&phone.ui.peer);
+  offline=true;
+  await until(()=>pc.ui.error&&phone.ui.error);
+  assert.equal(pc.ui.peer,null);
+  assert.equal(phone.ui.peer,null);
+  offline=false;
+  await until(()=>pc.ui.peer&&phone.ui.peer);
+  assert.equal(pc.ui.peer.track.id,'1');
+  assert.equal(phone.ui.peer.track.id,'2');
+  assert.equal(pc.ui.peer.currentMs,23000);
+  assert.equal(saves,2);
+  await pc.run('next');await phone.run('prev');
+  assert.deepEqual(received,[[true,'next'],[false,'prev']]);
+});
+

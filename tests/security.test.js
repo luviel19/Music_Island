@@ -74,3 +74,10 @@ test('hysteria2: проверка сертификата включена, insec
   assert.ok(/insecure: true/.test(configFor(link, 1080, true)));
   assert.ok(!/insecure/.test(configFor('hysteria2://pass@example.com:443/', 1080, true)));
 });
+
+test('studio can change appearance and controls without exposing private settings',()=>{
+  const settings={motion:false,previewNext:false,pulse:true,magnetic:false,pauseOnUnplug:true,backdrop:'colors',doubleClick:'prev'};
+  assert.deepEqual(sec.sanitizePatch({...settings,autoStart:true,proxyMode:'custom',providers:{}},IDS),settings);
+  assert.deepEqual(sec.sanitizePatch({motion:1,previewNext:[],magnetic:'true',pulse:0,doubleClick:'run',backdrop:'image'},IDS),{});
+});
+

@@ -38,7 +38,7 @@ const host = {
     return r.data;
   },
   get settings() { return S.settings; },
-  async setSetting(patch) { S.settings = await call('settings:set', patch); renderControls(); return S.settings; },
+  async setSetting(patch) { S.settings = await call('settings:set', patch); applyAppearance(); renderControls(); return S.settings; },
   isPlaying: () => T.playing,
   shuffleOn: () => T.shuffle,
   queueOpen: () => S.sub === 'queue',
@@ -1193,7 +1193,7 @@ $('#updChip').onclick = () => setSub('update');
 bridge.on('update', showUpdate);
 
 // ───────────────────── команды из трея ─────────────────────
-bridge.on('settings', (s) => { S.settings = s; applyAppearance(); if (P) renderControls(); });
+bridge.on('settings', (s) => { S.settings = s; applyAppearance(); window.MI?.syncSettings(s); if (P) renderControls(); });
 bridge.on('cmd', (c) => {
   const [name, arg] = c.split(':');
   if (window.MI?.command(name,arg)) return;

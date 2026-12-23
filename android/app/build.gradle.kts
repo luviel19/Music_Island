@@ -47,7 +47,7 @@ android {
         applicationId = "com.luviel.musicisland"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
+        versionCode = 10
         versionName = islandVersion
     }
     // При изолированной сборке используем имеющуюся локальную подпись для обновления.

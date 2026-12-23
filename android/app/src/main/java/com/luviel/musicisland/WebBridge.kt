@@ -20,7 +20,7 @@ object WebSettings {
 
     private fun defaults() = JSONObject()
         .put("alwaysOnTop", true).put("hoverExpand", true).put("lockPosition", true)
-        .put("miniLyrics", false).put("doubleClick","like").put("previewNext",true).put("pulse",true).put("motion",true)
+        .put("backdrop", "cover").put("miniLyrics", false).put("doubleClick","like").put("previewNext",true).put("pulse",true).put("motion",true)
         .put("source", "media").put("mode", "").put("shuffle", false)
         .put("eq", JSONObject.NULL).put("tune", JSONObject())
 
@@ -38,6 +38,7 @@ object WebSettings {
     fun patch(ctx: Context, p: JSONObject): JSONObject {
         val s = get(ctx)
         for (k in listOf("alwaysOnTop", "hoverExpand", "lockPosition", "shuffle","miniLyrics","previewNext","motion","pulse")) if (p.opt(k) is Boolean) s.put(k, p.get(k))
+        (p.opt("backdrop") as? String)?.takeIf { it in listOf("cover","colors","graphite","black") }?.let { s.put("backdrop", it) }
         (p.opt("source") as? String)?.takeIf { it in SOURCES.split(' ') }?.let { s.put("source", it) }
         (p.opt("mode") as? String)?.takeIf { it.length <= 32 }?.let { s.put("mode", it) }
         if (p.opt("eq") is JSONObject) s.put("eq", p.get("eq"))

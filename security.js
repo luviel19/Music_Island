@@ -52,7 +52,9 @@ function tune(v) {
 function sanitizePatch(patch, sources) {
   const p = isObj(patch) ? patch : {};
   const out = {};
-  for (const k of ['alwaysOnTop', 'hoverExpand', 'lockPosition', 'miniLyrics', 'shuffle']) if (bool(p[k])) out[k] = p[k];
+  for (const k of ['alwaysOnTop', 'hoverExpand', 'lockPosition', 'miniLyrics', 'shuffle', 'motion', 'pulse', 'previewNext', 'magnetic', 'pauseOnUnplug']) if (bool(p[k])) out[k] = p[k];
+  if (['toggle', 'next', 'prev', 'like', 'mini', 'queue', 'none'].includes(p.doubleClick)) out.doubleClick = p.doubleClick;
+  if (['cover', 'colors', 'graphite', 'black'].includes(p.backdrop)) out.backdrop = p.backdrop;
   if (str(p.source, 32) && sources.includes(p.source)) out.source = p.source;
   if (str(p.mode, 32) && ID.test(p.mode)) out.mode = p.mode;
   if ('eq' in p) { const e = eq(p.eq); if (e) out.eq = e; }
@@ -66,9 +68,6 @@ function sanitizeStored(raw, sources) {
   const out = sanitizePatch(r, sources);
   for (const k of ['x', 'y']) out[k] = num(r[k], -100000, 100000) ? r[k] : null;
   if (bool(r.autoStart)) out.autoStart = r.autoStart;
-  for (const k of ['motion', 'previewNext', 'pulse', 'magnetic', 'pauseOnUnplug']) if (bool(r[k])) out[k] = r[k];
-  if (['toggle', 'next', 'prev', 'like', 'mini', 'queue', 'none'].includes(r.doubleClick)) out.doubleClick = r.doubleClick;
-  if (['cover', 'colors', 'graphite', 'black'].includes(r.backdrop)) out.backdrop = r.backdrop;
   // В первой бете форма фона и визуализатор были одним параметром.
   if (r.backdrop === 'auto' || r.backdrop === 'spectrum') out.backdrop = 'cover';
   if (isObj(r.providers)) out.providers = clean(r.providers);

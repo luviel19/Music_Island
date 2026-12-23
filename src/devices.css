@@ -4,12 +4,6 @@
 .device-entry.linked i,.device-entry.request i{position:absolute;right:2px;top:3px;width:8px;height:8px;border:1px solid #12111b;background:#57f8bb;border-radius:50%}
 .device-entry.request i{background:#ffc054}
 .l-expanded .top{gap:9px}
-.device-switch{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px}
-.device-switch button{display:grid;grid-template-columns:9px auto 1fr;align-items:center;gap:7px;background:#ffffff08;border:1px solid #ffffff0f;color:#cbcbd5;border-radius:14px;padding:12px 10px;text-align:left}
-.device-switch button.selected{border-color:#b6aaffb0;color:#fff;background:#a193ff20}
-.device-switch button:hover{background:#ffffff19}
-.device-switch i{width:7px;height:7px;background:#90909b;border-radius:100%}.device-switch i.here{background:#65ebc3;box-shadow:0 0 7px #65ebc348}
-.device-switch small{justify-self:end;color:#c4c0d3;font-size:11px;white-space:nowrap}
 .deck{padding:13px 15px 7px;border-radius:20px;box-shadow:inset 0 1px 0 #ffffff17;background:radial-gradient(ellipse at 2% 0%,rgba(var(--accent),.18),transparent 79%),linear-gradient(134deg,#373444,#232331 96%)}
 .deck-track,.deck-time,.remote-transport,.device-volume{display:flex;align-items:center;gap:12px}
 .deck-track img{width:50px;height:50px;flex:none;object-fit:cover;border-radius:12px;background:radial-gradient(circle,#fff 5%,#f7b984 7% 22%,#16141e 24%,#393347 51%,#15131a 55%,#191823)}
@@ -47,7 +41,7 @@ input.digits::placeholder{font-size:14px;letter-spacing:0}
 .mobile #island.stage-stack{--r:0px}
 #island.stage-stack .l-stage{opacity:.28;pointer-events:none;filter:none;transform:translateX(-50%)}
 #island.stage-stack[data-state=studio] .l-studio,#island.stage-stack[data-state=queue] .l-queue{z-index:5;top:50%;transform:translate(-50%,-50%);border-radius:25px;background:#181820;box-shadow:0 0 0 500px #06061275}
-.mobile #island.stage-stack[data-state=studio] .l-studio,.mobile #island.stage-stack[data-state=queue] .l-queue{height:min(84%,730px)}
+.mobile #island.stage-stack[data-state=queue] .l-queue{height:min(84%,730px)}
 .mobile #island.stage-stack .l-queue .list{height:calc(100% - 55px)}
 .stage-seek{width:100%}
 .stage-times{margin-top:-2px;pointer-events:none}
@@ -102,12 +96,28 @@ input.digits::placeholder{font-size:14px;letter-spacing:0}
 .mobile #island .artwork img{filter:blur(5px) saturate(1.17)}
 .mobile #island:not([data-state=stage]) .record img{animation:none}
 .mobile #island:not(.playing) .ambience{animation-play-state:paused}
-.mobile .studio-tabs button{font-size:13px;padding:10px 2px}
-.mobile .l-studio .pane{font-size:15px}
-.mobile .device-switch button{min-height:50px}
+
 .mobile .pc-line{font-size:16px;min-height:41px}
 .mobile .device-key{height:50px;width:52px}
 .mobile .device-key.toggle{height:57px;width:57px}
 .mobile .l-studio .deck{padding:8px 14px 5px}
-.mobile #island[data-state=studio]:not(.stage-stack){--h:524px}
+.mobile #island[data-state=studio]:not(.stage-stack){--h:570px}
 .mobile #island[data-state=studio]:not(.stage-stack) .l-studio{height:100%}
+
+/* Large touch area around a narrow, filled track. */
+:is(.deck,.l-stage) input[type=range] {
+  --rail:linear-gradient(to right,#ede8ff var(--fill,0%),#ffffff3b var(--fill,0%));
+  appearance:none;
+  background:transparent;
+  padding:0;
+}
+:is(.deck,.l-stage) input[type=range]::-webkit-slider-runnable-track {
+  height:5px;border-radius:20px;background:var(--rail);
+}
+:is(.deck,.l-stage) input[type=range]::-webkit-slider-thumb {
+  appearance:none;width:13px;height:13px;margin-top:-4px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 5px #08071840;transition:scale .15s;
+}
+:is(.deck,.l-stage) input[type=range]:active::-webkit-slider-thumb {scale:1.26}
+:is(.deck,.l-stage) input[type=range]:disabled {opacity:.55}
+

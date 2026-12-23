@@ -1,5 +1,5 @@
 window.LinkUI=(()=>{
- const phone=!!window.Android,{el,field,btn,section}=MI.ui;
+ const phone=!!window.Android,{el,field,btn,section,setSlider}=MI.ui;
  const row=(...nodes)=>{const box=el('div','flex');box.append(...nodes);return box};
  let panel,config={},lastArt='',thumbnail='';
  function artwork(){
@@ -72,11 +72,13 @@ window.LinkUI=(()=>{
  }
  function controls(body,actions){
    section(body,'Горячие клавиши');
-   const action=el('select'),key=field('Нажмите сочетание');
+   const action=el('select'),key=field('Сочетание');
    for(const [cmd,label] of Object.entries(actions)) action.add(new Option(label,cmd));
+   action.ariaLabel='Действие по сочетанию клавиш';
    key.readOnly=true;key.style.width='140px';
    key.onkeydown=e=>{
      e.preventDefault();e.stopPropagation();
+     if(e.key==='Escape'){key.blur();return}
      const k=e.code.replace(/^Key|^Digit|^Arrow/,'');
      if(!(e.ctrlKey||e.altKey||e.shiftKey)||!/^([0-9A-Z]|F([1-9]|1[0-2])|Space|Up|Down|Left|Right)$/.test(k))return;
      key.value=[e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift',k].filter(Boolean).join('+');
@@ -87,7 +89,10 @@ window.LinkUI=(()=>{
      const ret=await desktop();if(!ret)return;
      action.onchange();MI.notice(value===key.value?'Сохранено':'Сочетание уже занято');
    }
-   body.append(row(action,key,btn('Задать',()=>save(key.value)),btn('×',()=>save(''))));
+   const remove=btn('×',()=>save(''));
+   remove.ariaLabel='Снять сочетание';
+   const hotkeys=row(action,key,btn('Задать',()=>save(key.value)),remove);
+   hotkeys.classList.add('hotkeys');body.append(hotkeys);
    body.append(el('p','muted','Ctrl + колесо над островом меняет громкость. Приглушение срабатывает при активном микрофоне в приложениях связи и браузерах.'));
    section(body,'Discord Rich Presence');
    const id=field('Application ID из Discord',config.id||'');
@@ -124,9 +129,14 @@ window.LinkUI=(()=>{
  }
  function pairing(){
    const cloud=ui.mode==='cloud';
-   const scan=()=>btn('Сканировать QR-код',()=>bridge.send('mi:scan'),'main-button scan-code');
+   const scan=()=>primary('Сканировать QR-код',()=>bridge.send('mi:scan'),'qr',' scan-code');
    if(ui.phase==='idle'){
-     panel.append(row(...[['cloud','Через интернет'],['lan','По Wi-Fi']].map(([m,title])=>btn(title,()=>link.mode(m),'pill'+(ui.mode===m?' selected':'')))));
+     const tabs=row(...[['cloud','Через интернет'],['lan','По Wi-Fi']].map(([m,title])=>{
+       const b=btn(title,()=>link.mode(m),'pill'+(ui.mode===m?' selected':''));
+       b.setAttribute('aria-pressed',String(ui.mode===m));return b;
+     }));
+     tabs.classList.add('pair-modes');
+     panel.append(tabs,SettingsArt.devices(el,icon,'ready'));
      if(cloud){
        panel.append(el('h3','pair-title',phone?'Связать с компьютером':'Связать с телефоном'));
        if(phone){
@@ -137,7 +147,7 @@ window.LinkUI=(()=>{
          code.onkeydown=e=>{if(e.key==='Enter')connect.click()};
          panel.append(text('На ПК открой «Устройства» → «Показать код».'),scan(),row(code,connect));
        }else{
-         panel.append(text('Открой пульт на телефоне. Сможешь переключать музыку на обоих устройствах из разных сетей.'),label('Показать код',()=>link.invite(),'main-button'));
+         panel.append(text('На телефоне открой «Пульт» и отсканируй QR-код. Подойдёт и мобильный интернет.'),primary('Показать код',()=>link.invite(),'qr'));
        }
        panel.append(el('small','endpoint','music.ltunblock.online'));
      }else{
@@ -149,7 +159,7 @@ window.LinkUI=(()=>{
          panel.append(select,label('Создать QR для Wi-Fi',()=>link.local(select.value),'main-button'));
        }else panel.append(text('Нет доступных локальных сетей. Проверь подключение ПК.'));
      }
-   }else if(ui.phase==='loading')panel.append(text('Соединяемся с сервером…'));
+   }else if(ui.phase==='loading')panel.append(SettingsArt.devices(el,icon,'checking'),text('Соединяемся с сервером…'));
    else if(ui.phase==='waiting'){
      const block=el('div','pair'),info=el('div');
      if(ui.qr?.cells)block.append(square(ui.qr.cells));
@@ -199,24 +209,66 @@ window.LinkUI=(()=>{
    }
    like.classList.toggle('on',!!s.liked);like.hidden=!s.canLike;
    const pos=position(s),duration=s.track?.durationMs||0;
-   if(!seek.matches(':active'))seek.value=duration?1000*pos/duration:0;
+   setSlider(seek,duration?1000*pos/duration:0);
    text(now,fmt(pos/1000));text(end,fmt(duration/1000));
    seek.disabled=!duration||s.canSeek===false;
    display.volume.hidden=s.volume==null;
-   if(!vol.matches(':active'))vol.value=Math.round(100*(s.volume||0));
+   setSlider(vol,Math.round(100*(s.volume||0)));
+ }
+ function primary(title,fn,glyph,extra=''){
+   const button=label(title,fn,'main-button'+extra);
+   button.insertAdjacentHTML('afterbegin',icon(glyph));return button;
+ }
+ function disconnectOptions(){
+   const details=el('details','manage-connection');
+   const summary=el('summary','',ui.mode==='cloud'?'Соединение через интернет':'Соединение по Wi-Fi');
+   summary.insertAdjacentHTML('afterbegin',icon('settings'));
+   summary.insertAdjacentHTML('beforeend',icon('chevron'));
+   const actions=el('div','unlink-actions');
+   const confirm=localOnly=>{
+     const title=localOnly?'Забыть на этом устройстве':'Разорвать связь';
+     const b=label(title,async()=>{
+       if(!b.dataset.armed){
+         b.dataset.armed='true';b.textContent=localOnly?'Подтвердить удаление':'Отключить оба устройства';
+         return;
+       }
+       await link.forget(localOnly);
+     },'pill danger');
+     b.insertAdjacentHTML('afterbegin',icon(localOnly?'trash':'disconnect'));
+     return b;
+   };
+   actions.append(confirm(false));
+   if(ui.mode==='cloud'&&ui.error)actions.append(confirm(true));
+   details.append(summary,text('После отключения для повторной привязки понадобится новый код.'),actions);
+   details.ontoggle=()=>{
+     if(details.open)details.scrollIntoView({block:'nearest',behavior:motion?'smooth':'instant'});
+   };
+   panel.append(details);
  }
  function remotePanel(){
    const names=el('div','device-switch');
    for(const [name,isLocal] of [[here,true],[there,false]]){
      const b=btn('',()=>{local=isLocal;draw()},local===isLocal?'selected':'');
      b.setAttribute('aria-pressed',String(local===isLocal));
-     b.append(el('i',isLocal||ui.online?'here':'away'),el('b','',name),el('small','',isLocal?'Здесь':ui.online?'В сети':'Не в сети'));
+     const available=isLocal||ui.online;
+     const status=el('small',available?'here':'away',isLocal?'Это устройство':ui.online?'В сети':ui.checking?'Проверка…':ui.error?'Нет связи':'Не в сети');
+     b.innerHTML=icon(isLocal===phone?'phone':'monitor');
+     b.append(el('b','',name),status);
      names.append(b);
    }
    panel.append(names);
    const other=ui.peer;
    if(!local&&(!ui.online||!other)){
-     panel.append(el('h3','pair-title',ui.online?'Получаю трек…':there+' не в сети'),text(ui.error||'Открой Music Island на другом устройстве. После подключения пульт появится здесь.'),btn('Проверить связь',()=>link.retry()));
+     const pending=ui.online||ui.checking, problem=!!ui.error;
+     const title=pending?(ui.online?'Получаю трек…':'Проверяю связь…'):problem?'Восстанавливаю связь':there+' не в сети';
+     const tip=problem?ui.error:'Открой Music Island '+destination+'. Пульт появится здесь автоматически.';
+     const status=el('div','connection-state');
+     status.setAttribute('role','status');
+     const button=primary(ui.checking?'Проверяю…':'Проверить связь',()=>link.retry(),'retry');
+     button.disabled=ui.checking;
+     status.append(SettingsArt.devices(el,icon,pending?'checking':'away'),el('h3','pair-title',title),
+       text(pending?'Привязка сохранена. Ждём ответа устройства.':tip),button);
+     panel.append(status);
    }else{
      const s=local?snapshot():other;
      const act=(action,data)=>local?execute({action,data}):link.run(action,data);
@@ -261,24 +313,22 @@ window.LinkUI=(()=>{
        panel.append(row(btn('Применить здесь',()=>{MI.setPrefs(other.style);MI.notice('Настройки применены')}),label('Отправить '+destination,async()=>{await link.run('style',MI.prefs());MI.notice('Настройки отправлены')})));
      }
    }
-   section(panel,ui.mode==='cloud'?'Через интернет':'По Wi-Fi');
-   const bye=btn('Разорвать связь',async()=>{
-     if(!bye.dataset.confirm){bye.dataset.confirm='1';bye.textContent='Подтвердить отключение';return}
-     await link.forget();
-   });
-   panel.append(bye);
-   if(ui.error)panel.append(btn('Забыть на этом устройстве',()=>link.forget(true)));
+   disconnectOptions();
  }
  function draw(){
    entry.classList.toggle('linked',ui.online);entry.classList.toggle('request',ui.phase==='confirm');
    entry.dataset.tip=ui.online?'Управлять · '+there:'Устройства и пульт';
    if(!shown())return;
-   const sig=JSON.stringify([ui.mode,ui.phase,ui.online,!!ui.peer,ui.error,ui.qr?.url,ui.code,ui.proof,ui.mode==='lan'?ui.ips:null,local,
+   const sig=JSON.stringify([ui.mode,ui.phase,ui.online,ui.checking,!!ui.peer,ui.error,ui.qr?.url,ui.code,ui.proof,ui.mode==='lan'?ui.ips:null,local,
      ui.peer?.track?.id,ui.peer?.queue?.map(t=>t.id),ui.phase==='paired'?T.track?.id:null]);
    if(version!==sig){
      const top=version?panel.scrollTop:0;
+     const managing=!!$('.manage-connection[open]',panel);
+     panel.dataset.phase=ui.phase;
      version=sig;display=null;panel.replaceChildren();
      if(ui.phase==='paired')remotePanel();else pairing();
+     const options=$('.manage-connection',panel);
+     if(options&&managing)options.open=true;
      panel.scrollTop=top;
    }
    const countdown=$('.countdown',panel);
@@ -286,6 +336,8 @@ window.LinkUI=(()=>{
    update();
  }
  entry.onclick=()=>MI.open('link');
+ window.addEventListener('online',()=>link.resume(true));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)link.resume()});
  if(!phone)desktop();
  void link.init();
  function loop(){
@@ -300,7 +352,7 @@ window.LinkUI=(()=>{
    }finally{setTimeout(loop,link.fast()?235:1150)}
  }
  loop();
- return {controls,desktop,peer:()=>ui.online?ui.peer:null,position,
+ return {controls,desktop,resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
    send:link.run,lyricMode:()=>link.observing()||(!phone&&link.activeLan()),
    pairEvent:async name=>{try{if(name==='lan'){await link.refresh();MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
    render(root){panel=root;version='';local=false;draw();link.step()}

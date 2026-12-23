@@ -73,7 +73,7 @@ function saveSettings() {
 const publicSettings = () => ({
   alwaysOnTop: S.alwaysOnTop, hoverExpand: S.hoverExpand, lockPosition: S.lockPosition,
   backdrop: S.backdrop, motion: S.motion, miniLyrics: S.miniLyrics, previewNext: S.previewNext,
-  pulse: S.pulse, doubleClick: S.doubleClick, pauseOnUnplug: S.pauseOnUnplug,
+  magnetic: S.magnetic, pulse: S.pulse, doubleClick: S.doubleClick, pauseOnUnplug: S.pauseOnUnplug,
   source: S.source, mode: S.mode, shuffle: S.shuffle, eq: S.eq, tune: S.tune || {},
 });
 // эти ключи меняют только то, что внутри окна: сохраняем без перестройки трея и окна
@@ -250,9 +250,7 @@ for (const [name, fn] of Object.entries(lastfm.handlers)) {
 handle('settings:get', () => publicSettings());
 handle('settings:set', (patch) => {
   patch = security.sanitizePatch(patch, providers.map((p) => p.id)); // неизвестные ключи и неверные значения отбрасываются
-  for (const k of ['alwaysOnTop', 'hoverExpand', 'lockPosition', 'miniLyrics', 'source', 'mode', 'shuffle', ...QUIET_KEYS]) {
-    if (k in patch) S[k] = patch[k];
-  }
+  Object.assign(S, patch);
   if (Object.keys(patch).every((k) => QUIET_KEYS.includes(k))) saveSettings();
   else applySettings();
   return publicSettings();
@@ -465,6 +463,7 @@ function buildMenu() {
     { type: 'separator' },
     ...(activeProvider().modes || []).map((m) => ({ label: m.label, type: 'radio', checked: S.mode === m.id, click: () => send(`mode:${m.id}`) })),
     { type: 'separator' },
+    { label: 'Настройки острова', click: () => { showIsland(); send('studio:look'); } },
     { label: 'Устройства и пульт', click: () => send('studio:link') },
     { label: 'Оформление', submenu: [
       ...[['cover', 'Обложка трека'], ['colors', 'Цвета обложки'], ['graphite', 'Графит'], ['black', 'Чёрный']].map(([value, label]) => ({
