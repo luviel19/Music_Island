@@ -1,0 +1,227 @@
+name: Music Island Release
+run-name: Music Island ${{ inputs.version }} • ${{ inputs.mode }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version from package.json, without v
+        required: true
+        type: string
+      mode:
+        description: Check builds without secrets, or sign and publish
+        type: choice
+        options: [check, publish]
+        default: check
+        required: true
+
+permissions: {}
+concurrency:
+  group: music-island-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'luviel19/Music_Island' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.validate.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: validate
+        name: Check release version and build Connect
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$VERSION" = "$(node -p "require('./package.json').version")"
+          code=$(awk '/^ *versionCode = [0-9]+$/ {print $3}' android/app/build.gradle.kts)
+          [[ "$code" =~ ^[0-9]+$ ]]
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          node --test
+          node scripts/build-site.js
+          git diff --exit-code -- docs
+          node scripts/check-site.js
+          git archive --format=zip -o "Music-Island-Connect-$VERSION.zip" HEAD \
+            LICENSE compose.yaml server desktop/room.js src/connect-protocol.js \
+            src/connect-client.js src/library.js tests/connect.test.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: connect
+          path: Music-Island-Connect-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Fetch verified VPN component from the previous distribution
+        run: python scripts/release/windows.py
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build:spotify
+      - name: Build Windows x64 installer
+        run: node node_modules/electron-builder/cli.js --win nsis --x64 --publish never -c.win.signExecutable=false
+      - name: Verify installer
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $exe = Get-Item "dist/Music-Island-Setup-$env:VERSION.exe"
+          if ($exe.Length -lt 50000000 -or $exe.VersionInfo.ProductVersion -ne $env:VERSION) { throw 'Unexpected installer' }
+          foreach ($item in 'AudioWatch.exe','hysteria.exe','spotify-host/SpotifyHost.exe') {
+            if (!(Test-Path "dist/win-unpacked/resources/bin/$item")) { throw "Missing $item" }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: dist/Music-Island-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: music-island-release
+    permissions:
+      # Access to non-public release assets requires push access. Never persist it in git.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android toolchain
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Download encrypted SDK
+        if: inputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SDK_KEY: ${{ secrets.MI_SDK_KEY }}
+          SDK_ASSET: ${{ secrets.MI_SDK_ASSET }}
+        run: node scripts/release/discord.cjs
+      - name: Build APK without the release signing key
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          cd android
+          flags=()
+          if [[ "$MODE" == publish ]]; then
+            test -s ../discord_partner_sdk.aar
+            flags+=(-PrequireDiscordSdk=true)
+          fi
+          ./gradlew --no-daemon --console=plain "${flags[@]}" :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          if [[ "$MODE" == publish ]]; then
+            unzip -Z1 "$apk" > "$RUNNER_TEMP/files"
+            for lib in libmi_discord.so libdiscord_partner_sdk.so libc++_shared.so; do
+              grep -Fxq "lib/arm64-v8a/$lib" "$RUNNER_TEMP/files"
+            done
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.mode == 'publish'
+        with:
+          name: staging
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    if: inputs.mode == 'publish'
+    needs: [verify, android, windows]
+    runs-on: ubuntu-latest
+    environment: music-island-release
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      # No source checkout, project scripts, Gradle or npm in the signing job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staging
+          path: input
+      - run: sdkmanager "build-tools;34.0.0"
+      - name: Verify package identity
+        env:
+          VERSION: ${{ inputs.version }}
+          CODE: ${{ needs.verify.outputs.code }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/aapt" dump badging input/app-release.apk > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='com.luviel.musicisland' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging"
+          "$tools/zipalign" -c 4 input/app-release.apk
+      - name: Sign and compare to published Android certificate
+        env:
+          VERSION: ${{ inputs.version }}
+          KEYSTORE_B64: ${{ secrets.MI_ANDROID_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.MI_ANDROID_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          ks="$RUNNER_TEMP/music-island.p12"
+          trap 'rm -f "$ks"' EXIT
+          test -n "$STORE_PASSWORD" && test -n "$KEYSTORE_B64" || exit 1
+          printf %s "$KEYSTORE_B64" | base64 --decode > "$ks"
+          unset KEYSTORE_B64
+          apk="Music-Island-Android-$VERSION.apk"
+          "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias music-island \
+            --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --v4-signing-enabled false \
+            --out "$apk" input/app-release.apk
+          unset STORE_PASSWORD
+          rm -f "$ks"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert"
+          test "$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' "$RUNNER_TEMP/cert")" = 'aa5e8ea5c9cf4abf3947aa1517973836d73f7719bb7f233389040de5591c5c4e'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: Music-Island-Android-*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [verify, windows, sign]
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{android,windows,connect}'
+          merge-multiple: true
+          path: files
+      - name: Publish only after all three assets match
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/publish.cjs
