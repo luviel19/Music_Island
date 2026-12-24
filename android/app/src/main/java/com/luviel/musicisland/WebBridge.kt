@@ -66,6 +66,13 @@ class WebBridge(private val ctx: Context) {
                 "studio:discordAvailable" -> ok(BuildConfig.DISCORD_SDK)
                 "studio:discordStatus" -> ok(DiscordBridge.status)
                 "studio:presence" -> ok(DiscordBridge.update(args.optJSONObject(0)))
+                "studio:roomCode" -> {
+                    val code = args.getString(0)
+                    require(code.matches(Regex("[0-9]{6}")))
+                    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Music Island", code))
+                    ok(true)
+                }
                 "studio:relay" -> {
                     val id = args.getInt(0)
                     val op = args.getString(1)

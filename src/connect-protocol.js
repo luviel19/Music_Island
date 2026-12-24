@@ -12,6 +12,14 @@ const IslandProtocol=(()=>{
     if(!['ym','sc','yt'].includes(it.source)||!/^[a-zA-Z0-9_-]{1,128}$/.test(it.id))throw Error('source');
     return it;
   }
+  // A listener resolves the catalogue ID with their own account. Stream URLs,
+  // lyrics, the queue, local files and device settings never cross this boundary.
+  function listeningState(data){
+    if(data?.track==null)return {track:null,playing:false,currentMs:0};
+    const item=shareable(data.track);
+    if(!(item.source==='yt'?/^[\w-]{11}$/:/^\d{1,20}$/).test(data.track.id)||!item.title.trim())throw Error('track');
+    return {track:item,playing:data.playing===true,currentMs:Math.round(num(data.currentMs,item.durationMs||86400000))};
+  }
   const eqLevel=v=>Number.isFinite(v)?Math.max(-12,Math.min(12,v)):0;
   function style(s){
     const eq=s?.eq;
@@ -74,6 +82,6 @@ const IslandProtocol=(()=>{
       return row;
     });
   }
-  return {state,command,presence,totals};
+  return {state,command,presence,totals,listeningState};
 })();
 if(typeof module!=='undefined')module.exports=IslandProtocol;

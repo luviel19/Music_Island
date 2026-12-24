@@ -113,6 +113,7 @@ class MainActivity : Activity() {
             addView(menuButton("Большой плеер"){IslandHost.command("full")})
             addView(menuButton("Настройки плеера"){IslandHost.command("studio:player")})
             addView(menuButton("Музыка в Discord"){IslandHost.command("studio:discord")})
+            addView(menuButton("Комната прослушивания"){IslandHost.command("studio:room")})
             addView(menuButton("Устройства и пульт"){IslandHost.command("studio:link")})
             addView(menuButton("Узнать песню рядом"){startActivity(android.content.Intent(this@MainActivity,SongActivity::class.java))})
             addView(menuButton("Мои итоги"){IslandHost.command("stats")})

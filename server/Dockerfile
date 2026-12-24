@@ -2,7 +2,7 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production LISTEN=0.0.0.0 PORT=8787 DB_FILE=/data/connect.sqlite
 RUN mkdir -p /data && chown node:node /data
-COPY --chown=node:node server/relay.js server/groups.js server/
+COPY --chown=node:node server/relay.js server/groups.js server/listening.js server/
 COPY --chown=node:node desktop/room.js desktop/
 COPY --chown=node:node src/connect-protocol.js src/
 USER node

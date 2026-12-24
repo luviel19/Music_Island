@@ -27,6 +27,10 @@ module.exports=function({handle,on,send,watch}){
     }
     throw Error('Неверные данные подключения');
   });
+  handle('studio:roomCode',code=>{
+    if(typeof code!=='string'||!/^\d{6}$/.test(code))throw Error('Неверный код комнаты');
+    clipboard.writeText(code);return true;
+  });
   handle('studio:qr',code=>{
     if(!/^\d{8}$/.test(code))throw Error('Неверный код');
     return require('./connect').qrCode('musicisland://pair?cloud='+code);

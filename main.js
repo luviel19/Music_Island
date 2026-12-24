@@ -467,6 +467,7 @@ function buildMenu() {
     ...(activeProvider().modes || []).map((m) => ({ label: m.label, type: 'radio', checked: S.mode === m.id, click: () => send(`mode:${m.id}`) })),
     { type: 'separator' },
     { label: 'Настройки острова', click: () => { showIsland(); send('studio:look'); } },
+    { label: 'Комната прослушивания', click: () => { showIsland(); send('studio:room'); } },
     { label: 'Устройства и пульт', click: () => send('studio:link') },
     { label: 'Оформление', submenu: [
       ...[['cover', 'Обложка трека'], ['colors', 'Цвета обложки'], ['graphite', 'Графит'], ['black', 'Чёрный']].map(([value, label]) => ({

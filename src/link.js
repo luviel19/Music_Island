@@ -616,7 +616,7 @@ window.LinkUI=(()=>{
    }finally{setTimeout(loop,link.fast()?235:1150)}
  }
  loop();
- return {controls,discordControls,desktop,deviceName,refreshStats:link.refreshStats,statsError:()=>ui.statsError,discordActive:()=>dcEnabled,discordChanged:()=>{if(dcEnabled)queueMicrotask(syncDiscord)},resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
+ return {controls,discordControls,desktop,deviceName,roomApi:link.roomApi,refreshStats:link.refreshStats,statsError:()=>ui.statsError,discordActive:()=>dcEnabled,discordChanged:()=>{if(dcEnabled)queueMicrotask(syncDiscord)},resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
    send:link.run,lyricMode:()=>link.observing()||(!phone&&link.activeLan()),
    pairEvent:async name=>{try{if(name==='lan'){await link.refresh();MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
    render(root){panel=root;version='';local=false;draw();link.step()}

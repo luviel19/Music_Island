@@ -267,6 +267,7 @@ Providers.register((() => {
     const dur = isFinite(audio.duration) ? audio.duration : (cur().durationMs || 0) / 1000;
     if (!dur) return;
     const left = dur - audio.currentTime;
+    if (window.ListeningUI?.following()) return;
     if (left < xfade + 15) prepareNext();
     if (xfade > 0 && left <= xfade && left > 0.5 && dur > xfade * 3) commitPre(xfade);
   }
@@ -395,6 +396,7 @@ Providers.register((() => {
     if (!active || !audio.ended || !playback || playback.failed || Q.loadedId !== cur()?.id) return;
     const expected = cur().durationMs / 1000;
     if (expected > 0 && audio.currentTime < expected - 2) return recoverPlayback();
+    if (window.ListeningUI?.following()) { host.setPlaying(false); return; }
     if (commitPre(0)) return;
     feedbackLeave('trackFinished');
     playback = null;

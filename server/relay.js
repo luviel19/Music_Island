@@ -1,6 +1,7 @@
 'use strict';
 const http=require('node:http');
 const {randomInt,randomBytes,createHash}=require('node:crypto');
+const {listeningRooms,capacity}=require('./listening');
 const {room}=require('../desktop/room');
 const {sqlite,limit:maxDevices}=require('./groups');
 const {totals}=require('../src/connect-protocol');
@@ -10,6 +11,7 @@ const digits=n=>String(randomInt(10**n)).padStart(n,'0');
 const fail=(status,error)=>{throw Object.assign(Error(error),{status})};
 
 function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
+  const listening=listeningRooms({hold:Math.min(hold,8500)});
   const pending=new Map(), codes=new Map(), rooms=new Map(),limits=new Map();
   function limit(key,max,interval=60000){
     const now=Date.now();
@@ -31,6 +33,7 @@ function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
     return {token,code,expiresIn:ttl};
   }
   function expire(){
+    listening.expire();
     const now=Date.now();
     for(const p of pending.values())if(now>=p.until)drop(p);
     for(const [k,b] of limits)if(now>=b.end)limits.delete(k);
@@ -44,7 +47,7 @@ function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
       res.end(JSON.stringify(body));
     };
     try{
-      if(req.method==='GET'&&req.url==='/healthz')return send(200,{service:'music-island',protocol:1,ok:true});
+      if(req.method==='GET'&&req.url==='/healthz')return send(200,{service:'music-island',protocol:1,ok:true,roomLimit:capacity});
       const origin=req.headers.origin;
       if(origin){
         if(!['null','file://','https://appassets.androidplatform.net'].includes(origin))fail(403,'origin');
@@ -64,6 +67,12 @@ function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
       for await(const part of req){size+=part.length;if(size>(op==='state'?92160:40000))fail(413,'limit');chunks.push(part)}
       const body=JSON.parse(Buffer.concat(chunks).toString());
       if(!body||typeof body!=='object'||Array.isArray(body))fail(400,'json');
+      if(op.startsWith('room')){
+        const key=/^Bearer ([\da-f]{64})$/.exec(req.headers.authorization||'')?.[1];
+        if(op==='roomjoin'||op==='roomcreate')limit('listen-entry:'+ip,24);
+        else limit('listen:'+ip,2400);
+        return send(200,await listening.handle(op,body,key,res));
+      }
       if(op==='create')return send(200,invite(body.kind==='phone'?'phone':'pc'));
       if(op==='join'){
         const p=codes.get(body.code);
@@ -132,7 +141,7 @@ function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
     }
   });
   server.maxConnections=4096;
-  server.on('close',()=>{clearInterval(sweep);for(const r of rooms.values())r.close();store.close?.()});
+  server.on('close',()=>{clearInterval(sweep);listening.close();for(const r of rooms.values())r.close();store.close?.()});
   return server;
 }
 if(require.main===module){

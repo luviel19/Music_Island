@@ -53,7 +53,7 @@ jobs:
           node scripts/check-site.js
           git archive --format=zip -o "Music-Island-Connect-$VERSION.zip" HEAD \
             LICENSE compose.yaml server desktop/room.js src/connect-protocol.js \
-            src/connect-client.js src/library.js tests/connect.test.js
+            src/connect-client.js src/library.js src/listening.js tests/connect.test.js tests/listening.test.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: connect

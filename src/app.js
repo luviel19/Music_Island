@@ -1228,6 +1228,9 @@ bridge.on('cmd', (c) => {
   const [name, arg] = c.split(':');
   if (window.MI?.command(name,arg)) return;
   if (name === 'reveal') revealIsland();
+  else if (name === 'pause' && S.settings.pauseOnUnplug !== false && window.ListeningUI?.following()) {
+    window.ListeningUI.suspend();
+  }
   else if (name === 'pause' && S.settings.pauseOnUnplug !== false && (T.playing || P?.pendingPlayback?.())) {
     guard(() => P.pause?.())();
   }

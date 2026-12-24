@@ -71,7 +71,7 @@ window.MI = (() => {
     const active=T.playing && P?.caps?.eq!==false && window.AudioFx?.spectrum?.(bands);
     if(!active) for(let j=0;j<28;j++) bands[j]=T.playing?.16+.52*Math.abs(Math.sin(j*.47+performance.now()/480)*Math.cos(j*.8+performance.now()/330)):.016;
   }
-  const header={look:'Оформление',player:'Настройки плеера',stats:'Итоги',history:'История',link:'Устройства'};
+  const header={look:'Оформление',player:'Настройки плеера',stats:'Итоги',history:'История',link:'Устройства',room:'Комната'};
   let showDiscordFirst=false;
   function open(which='look') {
     showDiscordFirst=which==='discord';
@@ -150,7 +150,7 @@ window.MI = (() => {
     if(cls==='action-row')b.insertAdjacentHTML('beforeend',icon('chevron'));
     return b;
   }
-  const pages={look:'Стиль',player:'Плеер',stats:'Итоги',history:'История',link:'Пульт'};
+  const pages={look:'Стиль',player:'Плеер',stats:'Итоги',history:'История',link:'Пульт',room:'Комната'};
   function render(keep=false) {
     if(island.dataset.state!=='studio')return;
     const top=keep?$('.pane',panel)?.scrollTop||0:0;
@@ -185,6 +185,8 @@ window.MI = (() => {
     if(tab==='stats')summary(body);
     if(tab==='history')history(body);
     if(tab==='link')window.LinkUI?.render(body);
+    if(tab==='room')window.ListeningUI?.mount(body);
+    window.ListeningUI?.badge();
     body.scrollTop=top;
   }
   function look(body) {

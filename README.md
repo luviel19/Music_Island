@@ -21,6 +21,16 @@ Control your PC from your phone, sing along with synced lyrics and see how much 
 
 </div>
 
+## Listen together
+
+**One host and up to 11 listeners** can share a room. Everyone follows the host’s track selection, pauses and seeks. Use “Пауза у меня” to pause just your player.
+
+1. Open “Комната прослушивания” in the Windows tray menu or under “Плеер” on Android.
+2. Enter your name, select “Создать комнату” and share the six-digit code. Friends enter the code in “Комната” and select “Войти”.
+3. Select “Передать роль” next to a listener. Once they accept with “Принять”, they take over and you stay as a listener.
+
+Everyone needs access to the track on the same service — Yandex Music, YouTube or SoundCloud. Rooms require Music Island and [Connect](server/README.ru.md) 0.3.7 or later. No device pairing is required.
+
 ## Remote control and listening stats
 
 Start a song on your PC, then choose that PC in the remote panel on your phone. Adjust the volume, pause or skip a track. You can also control your phone from your PC.

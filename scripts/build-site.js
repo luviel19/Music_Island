@@ -34,7 +34,7 @@ const T = {
     title: 'Music Island — floating music player for Windows and Android',
     desc: 'Control music from a floating island on Windows and Android. Link your PC and phone, follow karaoke lyrics, see shared stats and share music on Discord.',
     nav: ['Features', 'Services', 'Gallery', 'FAQ', 'Download'],
-    lead: 'A floating music player for Windows and Android. Change tracks on your PC from your phone, sing along and see your listening time across devices.',
+    lead: 'A floating music player for Windows and Android. Listen together in a room, control your PC from your phone and see your listening time across devices.',
     free: 'Free and open source', download: 'Download', notes: 'Release notes and SHA-256', guide: 'Installation guide',
     preview: 'The floating Windows player and the Android app playing Night Drive',
     galH: 'One song, two screens', galSub: 'Explore the Russian-language interface with sample tracks and listening data.',
@@ -68,6 +68,7 @@ const T = {
     faqH: 'Frequently asked questions',
     faq: [
       ['Is Music Island free?', 'Yes. Music Island is open source under the MIT license. Streaming services set their own account, subscription and advertising terms.'],
+      ['How can I listen with friends?', 'Open “Комната” and share the six-digit code with up to 11 listeners. The host can offer the role to a listener using “Передать роль”. Each player needs access to the same track on Yandex Music, YouTube or SoundCloud. Use Music Island and Connect 0.3.7 or later.'],
       ['How do I pair more than two devices?', 'In the remote panel, choose the internet option. Show a code on one player and enter the eight digits on the other. Compare the four verification digits before confirming. Use “Добавить устройство” on a linked player to add the next device.'],
       ['Which data is shared for statistics?', 'Each device sends numeric summaries for up to 4,000 recent history entries. Simultaneous playback counts on each device. Turning shared stats off removes that device’s figures on the next sync. Remote control separately transmits current playback information.'],
       ['Do I need Spotify Premium?', 'Free and Premium both work in the official Spotify web player on Windows using Microsoft Edge WebView2. Ads play as usual on Free. The island has no Spotify like, shuffle or equalizer controls.'],
@@ -82,7 +83,7 @@ const T = {
     title: 'Music Island — плавающий музыкальный плеер для Windows и Android',
     desc: 'Управляйте музыкой на ПК с телефона и наоборот. Скачайте Music Island для Windows и Android с караоке, общей статистикой и статусом в Discord.',
     nav: ['Возможности', 'Сервисы', 'Галерея', 'Вопросы', 'Скачать'],
-    lead: 'Плавающий плеер для Windows и Android. Переключайте треки на ПК с телефона, подпевайте по тексту и смотрите общее время прослушивания.',
+    lead: 'Плавающий плеер для Windows и Android. Слушайте музыку в комнате с друзьями, управляйте ПК с телефона и смотрите общее время прослушивания.',
     free: 'Бесплатно, с открытым кодом', download: 'Скачать', notes: 'Что нового и SHA-256', guide: 'Как установить',
     preview: 'Плеер на рабочем столе Windows и на телефоне с Android показывает трек Night Drive',
     galH: 'Один трек на двух экранах', galSub: 'Так выглядит приложение на ПК и телефоне. Для снимков мы использовали демонстрационные треки и статистику.',
@@ -116,6 +117,7 @@ const T = {
     faqH: 'Вопросы и ответы',
     faq: [
       ['Music Island бесплатный?', 'Да. Код Music Island открыт по лицензии MIT. У музыкальных сервисов свои условия подписки, входа и показа рекламы.'],
+      ['Как слушать музыку вместе с друзьями?', 'Создайте комнату во вкладке «Комната» и поделитесь шестизначным кодом с друзьями. Войти могут до 11 слушателей. Чтобы сменить ведущего, нажмите «Передать роль» рядом с именем и дождитесь согласия. Каждому нужен доступ к треку в том же сервисе — Яндекс Музыке, YouTube или SoundCloud. Понадобятся приложения и Connect версии 0.3.7 или новее.'],
       ['Как подключить больше двух устройств?', 'В «Пульте» выберите «Через интернет». Покажите код на одном устройстве и введите восемь цифр на другом. Сравните четыре контрольные цифры и подтвердите привязку. Для следующего подключения нажмите «Добавить устройство» на уже связанном плеере.'],
       ['Какие данные передаются для статистики?', 'Каждый плеер отправляет числовые итоги по последним 4 000 записей истории. Если музыка играет одновременно на двух устройствах, учитывается время каждого. Отключите общие итоги, и при следующей синхронизации данные этого устройства удалятся с сервера. Для работы пульта отдельно передаются сведения о текущем воспроизведении.'],
       ['Нужен ли Spotify Premium?', 'На Windows работают Free и Premium через официальный веб-плеер Spotify в Microsoft Edge WebView2. В Free остаётся реклама. Для Spotify в острове недоступны лайки, перемешивание и эквалайзер.'],

@@ -14,7 +14,7 @@ window.audioEngine = (resolveUrl) => {
   const audio = new Audio();
   audio.preload = 'auto';
   window.AudioFx?.attach?.(audio);
-  let cb = null, on = false, volume = 0.7;
+  let cb = null, on = false, volume = 0.7, request = 0;
   audio.addEventListener('playing', () => on && cb.playing(true));
   audio.addEventListener('pause', () => on && cb.playing(false));
   audio.addEventListener('ended', () => on && cb.ended());
@@ -23,17 +23,19 @@ window.audioEngine = (resolveUrl) => {
   return {
     init(_host, callbacks) { cb = callbacks; on = true; audio.volume = volume; },
     async load(track, host) {
+      const current = ++request;
       audio.pause();
       const url = await resolveUrl(host, track);
+      if (!on || current !== request) return false;
       audio.src = url;
       await audio.play();
     },
-    pause: () => audio.pause(),
+    pause() { request++; audio.pause(); },
     resume: () => audio.play(),
     isPaused: () => audio.paused,
     seek(ms) { if (audio.src) audio.currentTime = ms / 1000; },
     volume(v) { volume = v; audio.volume = v; },
-    stop() { on = false; audio.pause(); audio.removeAttribute('src'); },
+    stop() { on = false; request++; audio.pause(); audio.removeAttribute('src'); },
   };
 };
 
@@ -137,7 +139,7 @@ window.makeQueueProvider = (cfg) => {
     Q.idx = i; publish();
     host.setPlaying(false);
     try {
-      await engine.load(t, host);
+      if (await engine.load(t, host) === false) return;
       if (seq !== Q.playSeq) return;
       Q.loadedId = t.id;
     } catch (e) {
@@ -147,6 +149,7 @@ window.makeQueueProvider = (cfg) => {
     ensureMore();
   }
   function skip() {
+    if (window.ListeningUI?.following()) { host.setPlaying(false); return; }
     if (++Q.errStreak < 5) next(false);
     else { Q.errStreak = 0; host.flash('Не удалось воспроизвести'); }
   }
@@ -158,7 +161,7 @@ window.makeQueueProvider = (cfg) => {
   const callbacks = {
     playing(b) { if (b) Q.errStreak = 0; host.setPlaying(b); },
     progress: (p, d) => host.setProgress(p, d),
-    ended: () => next(),
+    ended: () => window.ListeningUI?.following() ? host.setPlaying(false) : next(),
     error: () => skip(),
   };
 
@@ -190,7 +193,7 @@ window.makeQueueProvider = (cfg) => {
       if (cfg.needsAuth?.(mode) && !(await cfg.isAuthed(host))) { host.authRequired(); return; }
       await loadMode(mode, autoplay);
     },
-    pause: () => engine.pause(),
+    pause() { Q.playSeq++; return engine.pause(); },
     upcoming: () => Q.queue[Q.idx + 1],
     toggle() {
       const t = cur();

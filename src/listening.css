@@ -1,0 +1,58 @@
+.studio-tabs [data-page=room].room-live::after {
+  content:"";position:absolute;left:calc(50% + 10px);top:5px;width:7px;height:7px;
+  background:#7ce6bf;border-radius:50%;box-shadow:0 0 0 2px #191926;
+}
+.studio-tabs [data-page=room].room-invited::after {background:#ffc579}
+.room-intro,.room-banner {
+  border-radius:21px;padding:15px 16px;
+  background:radial-gradient(ellipse at 98% 0%,#8657be60,transparent 70%),linear-gradient(115deg,#353051,#28283e);
+  border:1px solid #d5beff24;
+}
+.room-intro,.room-now,.room-code,.room-status,.room-controls,.room-enter,.room-pending,.room-member,.room-exits,.room-divider {
+  display:flex;align-items:center;gap:10px;
+}
+.room-intro {margin-bottom:12px}
+.room-intro b,.room-intro small,.room-now b,.room-now small {display:block}
+.room-intro b {font-size:20px;letter-spacing:-.5px}
+.room-intro small,.room-now small {margin-top:3px;color:#d4d0e7}
+.room-mark,.room-avatar,.room-action {display:grid;place-items:center;flex:none;border-radius:50%}
+.room-mark {width:40px;height:40px;background:#ffffff14;color:#e3ddff}
+.room-mark svg {width:24px;height:24px}
+.room-intro .room-mark {width:46px;height:46px;background:#cdbfff;color:#302743}
+.room-name {width:100%}
+.room-create svg {width:18px;height:18px}
+.room-divider {font-size:12px;color:var(--sub);margin:4px 0 10px}
+.room-divider::before,.room-divider::after {content:"";height:1px;background:var(--line);flex:1}
+.room-enter input,.room-member b,.room-now>div,.room-status b,.room-pending small {flex:1;min-width:0}
+.room-enter button {width:30%}
+.room-enter {margin-bottom:12px}
+.pane .room-sources {color:var(--ink)}
+.room-banner {padding:12px 15px}
+.room-status b,.room-member b,.room-now b,.room-now small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.room-status b {color:#ddd3ff}
+.room-code,.room-pending {justify-content:space-between;margin-top:8px}
+.room-code strong {font-size:29px;font-weight:650;letter-spacing:2px;white-space:nowrap}
+.room-code .pill {background:#ffffff13}
+.room-now {margin-top:10px;padding-top:10px;border-top:1px solid #ffffff1a}
+.room-now .room-mark {background:#16131e88;width:34px;height:34px}
+.room-now time {color:#e6dfff;font-size:12px;white-space:nowrap}
+.room-controls {justify-content:center;gap:16px;margin-top:10px}
+.room-action {width:40px;height:40px;background:#ffffff0a;color:#ebe8fd}
+.room-action:first-child svg {transform:rotate(180deg)}
+.room-action:nth-child(2) {background:#ddd5ff;color:#1b172d}
+.room-action svg {width:22px;height:22px}
+.room-controls .pill {margin-left:auto}
+.room-controls .pill:only-child {width:100%}
+.room-member {padding:5px 0;min-height:48px;border-bottom:1px solid var(--line)}
+.room-member b {font-weight:550}
+.room-avatar {width:32px;height:32px;font-size:14px;background:#262739;color:#dad2ff}
+.is-leader .room-avatar {color:#261b39;background:#d4c3ff}
+.is-leader small {color:var(--ink)}
+.room-offer {padding:12px 14px;border:1px solid #bba8fb70;border-radius:16px;background:#b98aff13;margin-top:10px}
+.room-offer .flex {margin-bottom:0}
+.room-exits {margin-top:16px}
+.room-exits button {flex:auto}
+.room-pending small {overflow-wrap:anywhere}
+.pane .room-error {color:#ffb19b;font-size:14px}
+.mobile #studio .room-intro small,.mobile #studio .room-now small,.mobile #studio .room-member small,.mobile #studio .room-pending small {font-size:14px}
+.mobile #studio .room-action {width:48px;height:48px}

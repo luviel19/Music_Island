@@ -93,6 +93,11 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
       throw e;
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
   }
+  // The transport can be shared, the saved pairing credential cannot.
+  function roomApi(op,body,signal,roomToken=''){
+    if(!['roomcreate','roomjoin','roomsync','roomoffer','roomanswer','roomleave'].includes(op))throw Error('room');
+    return api(op,body,signal,roomToken);
+  }
   function stop(){
     ++generation;controller?.abort();controller=null;polling=false;posting=false;
     token='';stamp='';lastSig='';activeLan=false;duplex=false;
@@ -423,7 +428,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     if(action==='presence'&&['off','idle','pc','phone','waiting','sending','error'].includes(reply?.result))return reply.result;
     if(reply?.result!=='ok')throw Error(reply?.result||'Нет ответа от плеера');
   }
-  return {ui,init,step,run,approve,invite,forget,scan,add,rename,approveAdd,cancelAdd,removeDevice,select,refreshStats,activeLan:()=>activeLan,
+  return {ui,roomApi,init,step,run,approve,invite,forget,scan,add,rename,approveAdd,cancelAdd,removeDevice,select,refreshStats,activeLan:()=>activeLan,
     observing:()=>watching,fast:()=>!!token||activeLan||watch(),
     mode(value){if(ui.phase==='idle'){ui.error='';ui.mode=value;nextStatus=0;render()}},
     async local(ip){lanStatus(await raw('studio:connect','start',ip));render()},
