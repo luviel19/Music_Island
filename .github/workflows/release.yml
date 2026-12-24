@@ -80,13 +80,13 @@ jobs:
       - run: npm ci --no-fund --no-audit
       - run: npm run build:spotify
       - name: Build Windows x64 installer
-        run: node node_modules/electron-builder/cli.js --win nsis --x64 --publish never -c.win.signExecutable=false
+        run: node node_modules/electron-builder/cli.js --win nsis --x64 --publish never
       - name: Verify installer
         env:
           VERSION: ${{ inputs.version }}
         run: |
           $exe = Get-Item "dist/Music-Island-Setup-$env:VERSION.exe"
-          if ($exe.Length -lt 50000000 -or $exe.VersionInfo.ProductVersion -ne $env:VERSION) { throw 'Unexpected installer' }
+          if ($exe.Length -lt 50000000 -or $exe.VersionInfo.ProductVersion -notin @($env:VERSION, "$env:VERSION.0")) { throw 'Unexpected installer' }
           foreach ($item in 'AudioWatch.exe','hysteria.exe','spotify-host/SpotifyHost.exe') {
             if (!(Test-Path "dist/win-unpacked/resources/bin/$item")) { throw "Missing $item" }
           }
@@ -115,7 +115,11 @@ jobs:
           java-version: '17'
       - name: Install Android toolchain
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          set -euo pipefail
+          sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$sdkmanager"
+          JAVA_HOME="$JAVA_HOME_21_X64" "$sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Download encrypted SDK
         if: inputs.mode == 'publish'
         env:
@@ -164,7 +168,7 @@ jobs:
         with:
           name: staging
           path: input
-      - run: sdkmanager "build-tools;34.0.0"
+      - run: test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
       - name: Verify package identity
         env:
           VERSION: ${{ inputs.version }}
