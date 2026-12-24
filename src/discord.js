@@ -4,6 +4,28 @@ const MusicDiscord = (() => {
   const lease = 26000;
 
   const download = 'https://github.com/luviel19/Music_Island/releases/latest';
+  const services = new Map([
+    ['ym', 'Яндекс Музыка'], ['sc', 'SoundCloud'], ['yt', 'YouTube'],
+    ['sp', 'Spotify'], ['media', 'Системный плеер'],
+  ]);
+  // Only a known service code leaves the device, never a package or executable name.
+  const mediaApps = new Map([
+    ['spotify', 'sp'], ['com.spotify.music', 'sp'], ['com.spotify.lite', 'sp'],
+    ['яндекс музыка', 'ym'], ['яндекс.музыка', 'ym'], ['yandex music', 'ym'], ['ru.yandex.music', 'ym'],
+    ['youtube', 'yt'], ['youtube music', 'yt'], ['com.google.android.youtube', 'yt'],
+    ['com.google.android.apps.youtube.music', 'yt'],
+    ['soundcloud', 'sc'], ['com.soundcloud.android', 'sc'],
+  ]);
+  function mediaSource(app) {
+    return mediaApps.get(String(app || '').trim().toLowerCase().replace(/\.exe$/, '')) || 'media';
+  }
+  function assets(track) {
+    const source = services.has(track.source) ? track.source : 'media';
+    const icon = 'https://luviel19.github.io/Music_Island/discord/' + source + '.png';
+    // Discord can render large_text as a third line below state on listening cards.
+    if (!track.cover) return {large_image: icon};
+    return {large_image: track.cover, small_image: icon, small_text: services.get(source)};
+  }
   function state(track) {
     const artist=track.artists || 'Music Island';
     const seconds=Math.floor(track.currentMs/1000);
@@ -28,7 +50,7 @@ const MusicDiscord = (() => {
     if (!track.paused && track.durationMs) {
       result.timestamps = { start: Math.floor(start / 1000), end: Math.ceil((start + track.durationMs) / 1000) };
     }
-    if (track.cover) result.assets = { large_image: track.cover, large_text: result.details };
+    result.assets = assets(track);
     result.buttons = [];
     if (track.url) result.buttons.push({ label: 'Открыть трек', url: track.url });
     result.buttons.push({ label:'Скачать Music Island', url:download });
@@ -51,6 +73,6 @@ const MusicDiscord = (() => {
       return {track,start};
     };
   }
-  return {lease,heartbeat,activity,timeline,state,playback,download};
+  return {lease,heartbeat,activity,timeline,state,playback,download,assets,mediaSource};
 })();
 if (typeof module !== 'undefined') module.exports = MusicDiscord;

@@ -27,7 +27,8 @@ std::string utf8(JNIEnv *env, jbyteArray text) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_luviel_musicisland_DiscordBridge_publish(
     JNIEnv *env, jobject, jlong app, jbyteArray title, jbyteArray artist,
-    jbyteArray image, jbyteArray url, jlong start, jlong end) {
+    jbyteArray image, jbyteArray badge, jbyteArray service,
+    jbyteArray url, jlong start, jlong end) {
     try {
         const int request = ++generation;
         outcome = 0;
@@ -51,7 +52,11 @@ Java_com_luviel_musicisland_DiscordBridge_publish(
         if (!cover.empty()) {
             discordpp::ActivityAssets assets;
             assets.SetLargeImage(cover);
-            assets.SetLargeText(utf8(env,title));
+            const auto icon = utf8(env,badge);
+            if (!icon.empty()) {
+                assets.SetSmallImage(icon);
+                assets.SetSmallText(utf8(env,service));
+            }
             activity.SetAssets(assets);
         }
         const auto link = utf8(env,url);

@@ -102,6 +102,10 @@ window.LinkUI=(()=>{
    if(!P||!T.track?.title?.trim()||T.authNeeded)return dcPlayback(null,false);
    const item=dcPlayback(current(),T.playing);
    if(!item)return null;
+   if(item.source==='media'){
+     item.source=MusicDiscord.mediaSource(T.track.app);
+     item.id='';
+   }
    return IslandProtocol.presence({...item,durationMs:T.dur||T.track.durationMs,
      currentMs:P.positionMs?.()??posNow(),cover:T.track.cover,url:T.track.url});
  }
@@ -132,7 +136,8 @@ window.LinkUI=(()=>{
        const reply=await link.run('presence',frame.track);
        if(dcEnabled)badge(!frame.track?'idle':reply==='off'?'disabled':reply==='pc'?'busy':reply);
      }else{
-       const presence=phone&&frame.track?{...frame.track,displayState:MusicDiscord.state(frame.track)}:frame.track;
+       const presence=phone&&frame.track?{...frame.track,displayState:MusicDiscord.state(frame.track),
+         displayAssets:MusicDiscord.assets(frame.track)}:frame.track;
        const state=await host.raw('studio:presence',presence);
        if(dcEnabled)badge(state||'waiting');
      }

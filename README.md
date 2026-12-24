@@ -50,7 +50,7 @@ Start a song on your PC, then choose that PC in the remote panel on your phone. 
 - **Yandex Music, SoundCloud and YouTube.** Search all three services in one query. Use the 10-band equalizer for Yandex Music and SoundCloud, or tune My Wave by mood and activity.
 - **Spotify and system media.** Music Island on Windows includes an embedded Spotify web player. On Android, use the system player to control the Spotify app.
 - **Karaoke.** Follow a single line in the island or open full-screen lyrics. Tap a synced line to jump to it. Word timing is estimated when LRCLIB supplies line timestamps only.
-- **Discord Rich Presence.** Share the song, artwork and playing or paused status. Friends can download Music Island from your activity and open songs that have a public link.
+- **Discord Rich Presence.** Share the song, artist and playback status. A service badge appears over the cover or takes its place when public artwork is unavailable. Friends can download Music Island from your activity and open songs that have a public link.
 - **Windows shortcuts.** Assign single keys, key combinations or buttons on a wheel or gamepad. Choose the action from a list inside the island.
 - **Appearance and controls.** Colours follow the album art. Customize edge snapping, double-click actions and pausing on headphone disconnect. When a queue is available, preview the next song eight seconds before the switch.
 

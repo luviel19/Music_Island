@@ -165,6 +165,13 @@ return {state:island.dataset.state,bad,center:d?Math.round(d.x+d.width/2-b.x-b.w
   await discord.evaluate(b=>b.click());
   await page.waitForFunction(()=>document.querySelector('.discord-state').dataset.state === (window.Android?'direct':'pc'),null,{timeout:3500});
   assert.equal(await ev("sent.filter(([name])=>name==='studio:presence').at(-1)[1].artists"),'Север');
+  if (phone) {
+    await ev("host.setTrack({...T.track,cover:'https://avatars.yandex.net/get-music-content/123/artist/400x400'})");
+    await page.waitForFunction(()=>sent.filter(([n])=>n==='studio:presence').at(-1)?.[1]?.displayAssets?.small_image);
+    const assets=await ev("sent.filter(([n])=>n==='studio:presence').at(-1)[1].displayAssets");
+    assert.deepEqual(assets,{large_image:'https://avatars.yandex.net/get-music-content/123/artist/400x400',
+      small_image:'https://luviel19.github.io/Music_Island/discord/ym.png',small_text:'Яндекс Музыка'});
+  }
   await shot('discord-on');
   await ev('host.setPlaying(false)');
   await page.waitForFunction(()=>sent.filter(([name])=>name==='studio:presence').at(-1)?.[1]?.paused===true);

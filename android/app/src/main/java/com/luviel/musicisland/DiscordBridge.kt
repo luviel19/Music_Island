@@ -20,7 +20,8 @@ internal object DiscordBridge {
         private set
 
     private external fun publish(appId: Long, title: ByteArray, artist: ByteArray,
-                                 cover: ByteArray, url: ByteArray, start: Long, end: Long)
+                                 cover: ByteArray, badge: ByteArray, service: ByteArray,
+                                 url: ByteArray, start: Long, end: Long)
     private external fun pump(): Int
     private external fun clear()
 
@@ -75,9 +76,12 @@ internal object DiscordBridge {
         val duration = track.optLong("durationMs").coerceIn(0L,86_400_000L)
         val position = track.optLong("currentMs").coerceIn(0L,duration)
         val start = if (!paused && duration > 0) System.currentTimeMillis() - position else 0L
-        val cover = track.optString("cover")
+        val assets = track.optJSONObject("displayAssets")
+        val cover = assets?.optString("large_image") ?: track.optString("cover")
+        val badge = assets?.optString("small_image").orEmpty()
+        val service = assets?.optString("small_text").orEmpty()
         val url = track.optString("url")
-        val signature = listOf(title,artist,cover,url,duration).joinToString("\u0000")
+        val signature = listOf(title,artist,cover,badge,service,url,duration).joinToString("\u0000")
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, if(!paused && duration > 0) minOf(26000L,duration-position+3500L) else 26000L)
         if (previous == signature && kotlin.math.abs(previousStart-start) <= 2500 && status == "direct")
@@ -89,7 +93,8 @@ internal object DiscordBridge {
             previousStart = start
             sentAt = SystemClock.elapsedRealtime()
             publish(BuildConfig.DISCORD_ID, label(title), label(artist), cover.toByteArray(),
-                    url.toByteArray(), start, if (paused) 0L else start+duration)
+                    badge.toByteArray(), service.toByteArray(), url.toByteArray(),
+                    start, if (paused) 0L else start+duration)
             status = "sending"
             handler.removeCallbacks(callbacks)
             handler.post(callbacks)

@@ -13,6 +13,7 @@ const song = {
   durationMs:220000,currentMs:20000
 };
 const now = 1761000000000;
+const icons = 'https://luviel19.github.io/Music_Island/discord/';
 function packet(object,op=1) {
   const b=Buffer.from(JSON.stringify(object));
   const header=Buffer.alloc(8);
@@ -63,7 +64,7 @@ test('Presence is opt-in. The public application ID is lossless, and activity cl
   assert.deepEqual(last().args.activity,{
     type:2,details:song.title,state:'Играет · '+song.artists,
     timestamps:{start:now/1000-20,end:now/1000+200},
-    assets:{large_image:song.cover,large_text:song.title},
+    assets:{large_image:song.cover,small_image:icons+'ym.png',small_text:'Яндекс Музыка'},
     buttons:[{label:'Открыть трек',url:'https://music.yandex.ru/track/204'},{label:'Скачать Music Island',url:Discord.download}]
   });
   s.emit('data',packet({cmd:'SET_ACTIVITY',nonce:last().nonce}));
@@ -138,7 +139,8 @@ test('Only public track data can cross Connect or become Discord links',()=>{
     secret:'xxx',cover:'https://avatars.yandex.net@host.invalid/token',durationMs:-5,token:'private'}}).data;
   assert.equal(data.url,'');assert.equal(data.cover,'');
   assert.equal(data.id,'');assert.ok(!('secret' in data));assert.ok(!('token' in data));
-  assert.deepEqual(Discord.activity(data,now),{type:2,details:song.title,state:'Играет · '+song.artists,buttons:[{label:'Скачать Music Island',url:Discord.download}]});
+  assert.deepEqual(Discord.activity(data,now),{type:2,details:song.title,state:'Играет · '+song.artists,
+    assets:{large_image:icons+'ym.png'},buttons:[{label:'Скачать Music Island',url:Discord.download}]});
   for(const image of ['data:image/jpeg;base64,abc','file:///picture.jpg','https://i.scdn.co/image/key?secret=abc']){
     assert.equal(protocol.presence({...song,cover:image}).cover,'');
   }
@@ -147,6 +149,45 @@ test('Only public track data can cross Connect or become Discord links',()=>{
   assert.equal(protocol.presence({...song,source:'media',id:'com.example.player | local'}).id,'');
   assert.equal(protocol.presence(null),null);
   assert.throws(()=>protocol.presence({source:'file',title:'bad'}));
+});
+
+test('Listening shows the title once and a service badge for both playback states',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  for(const [source,label] of Object.entries({ym:'Яндекс Музыка',sp:'Spotify',sc:'SoundCloud',yt:'YouTube',media:'Системный плеер'})){
+    const icon=icons+source+'.png';
+    const png=fs.readFileSync(path.join(__dirname,'..','docs','discord',source+'.png'));
+    assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16),512);
+    assert.equal(png.readUInt32BE(20),512);
+    for (const paused of [false,true]) {
+      const clean=protocol.presence({...song,source,paused,title:'ROOM 833',small_image:'https://invalid.example/user.png'});
+      const card=Discord.activity(clean,now);
+      assert.equal(card.type,2);
+      assert.equal(card.details,'ROOM 833');
+      assert.equal(JSON.stringify(card).split('ROOM 833').length,2);
+      assert.deepEqual(card.assets,{large_image:song.cover,small_image:icon,small_text:label});
+      assert.deepEqual(Discord.assets({...clean,cover:''}),{large_image:icon});
+    }
+  }
+  assert.equal(Discord.mediaSource('com.spotify.music'),'sp');
+  assert.equal(Discord.mediaSource('Spotify.exe'),'sp');
+  assert.equal(Discord.mediaSource('com.google.android.apps.youtube.music'),'yt');
+  assert.equal(Discord.mediaSource('ru.yandex.music'),'ym');
+  assert.equal(Discord.mediaSource('com.soundcloud.android'),'sc');
+  assert.equal(Discord.mediaSource('com.example.private'),'media');
+  assert.equal(Discord.assets({source:'../private'}).large_image,icons+'media.png');
+});
+
+test('A track coming through Connect retains its service and gets the same badge on the PC',()=>{
+  const {rpc,ready,last}=mock();
+  rpc.set(true);ready();
+  for(const source of ['ym','sc','yt','sp']){
+    const remote=protocol.command({action:'presence',data:{...song,source}}).data;
+    rpc.update(remote,true);
+    assert.equal(last().args.activity.assets.small_image,icons+source+'.png');
+    assert.equal(last().args.activity.assets.large_text,undefined);
+  }
+  rpc.set(false);
 });
 
 test('Only real changes and a heartbeat repeat presence updates',()=>{
