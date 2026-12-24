@@ -105,7 +105,7 @@ android {
         applicationId = "com.luviel.musicisland"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
+        versionCode = 16
         versionName = islandVersion
         buildConfigField("boolean", "DISCORD_SDK", withDiscord.toString())
         val discordId = packageJson["discordApplicationId"] as String

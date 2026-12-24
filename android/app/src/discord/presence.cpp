@@ -37,6 +37,8 @@ Java_com_luviel_musicisland_DiscordBridge_publish(
         }
         discordpp::Activity activity;
         activity.SetType(discordpp::ActivityTypes::Listening);
+        // Android RPC can display the SDK default "Game" if the name is omitted.
+        activity.SetName("Music Island");
         activity.SetDetails(utf8(env,title));
         activity.SetState(utf8(env,artist));
         if (end > start && start > 0) {
