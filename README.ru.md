@@ -9,11 +9,11 @@
 
 <!-- downloads:start -->
 
-**Скачать Music Island 0.3.6** · [Что нового и SHA-256](https://github.com/luviel19/Music_Island/releases/tag/v0.3.6)
+**Скачать Music Island 0.3.7** · [Что нового и SHA-256](https://github.com/luviel19/Music_Island/releases/tag/v0.3.7)
 
-<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Setup-0.3.6.exe"><img src="assets/windows.svg" width="216" alt="Скачать · Windows 10/11 x64 (EXE)"></a>
+<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.7/Music-Island-Setup-0.3.7.exe"><img src="assets/windows.svg" width="216" alt="Скачать · Windows 10/11 x64 (EXE)"></a>
 &nbsp;
-<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Android-0.3.6.apk"><img src="assets/android.svg" width="216" alt="Скачать · Android 8.0+ (APK)"></a>
+<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.7/Music-Island-Android-0.3.7.apk"><img src="assets/android.svg" width="216" alt="Скачать · Android 8.0+ (APK)"></a>
 
 <!-- downloads:end -->
 
