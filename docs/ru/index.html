@@ -3,144 +3,167 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Music Island — бесплатный Dynamic Island для Windows | Spotify и Яндекс Музыка</title>
-<meta name="description" content="Music Island — бесплатный музыкальный Dynamic Island для Windows 10/11 с открытым кодом. Управляйте Spotify, Яндекс Музыкой, YouTube и SoundCloud из плавающего виджета на рабочем столе.">
+<title>Music Island — плавающий музыкальный плеер для Windows и Android</title>
+<meta name="description" content="Управляйте музыкой на ПК с телефона и наоборот. Скачайте Music Island для Windows и Android с караоке, общей статистикой и статусом в Discord.">
 <link rel="canonical" href="https://luviel19.github.io/Music_Island/ru/">
 <link rel="alternate" hreflang="en" href="https://luviel19.github.io/Music_Island/">
 <link rel="alternate" hreflang="ru" href="https://luviel19.github.io/Music_Island/ru/">
 <link rel="alternate" hreflang="x-default" href="https://luviel19.github.io/Music_Island/">
-<meta name="theme-color" content="#0a0a12">
+<meta name="theme-color" content="#0b0914">
 <meta name="author" content="luviel19">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Music Island">
-<meta property="og:title" content="Music Island — бесплатный Dynamic Island для Windows | Spotify и Яндекс Музыка">
-<meta property="og:description" content="Music Island — бесплатный музыкальный Dynamic Island для Windows 10/11 с открытым кодом. Управляйте Spotify, Яндекс Музыкой, YouTube и SoundCloud из плавающего виджета на рабочем столе.">
+<meta property="og:title" content="Music Island — плавающий музыкальный плеер для Windows и Android">
+<meta property="og:description" content="Управляйте музыкой на ПК с телефона и наоборот. Скачайте Music Island для Windows и Android с караоке, общей статистикой и статусом в Discord.">
 <meta property="og:url" content="https://luviel19.github.io/Music_Island/ru/">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:image" content="https://luviel19.github.io/Music_Island/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Music Island: expanded Dynamic Island music player on a dark gradient">
+<meta property="og:image:alt" content="Плеер на рабочем столе Windows и на телефоне с Android показывает трек Night Drive">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Music Island — бесплатный Dynamic Island для Windows | Spotify и Яндекс Музыка">
-<meta name="twitter:description" content="Music Island — бесплатный музыкальный Dynamic Island для Windows 10/11 с открытым кодом. Управляйте Spotify, Яндекс Музыкой, YouTube и SoundCloud из плавающего виджета на рабочем столе.">
+<meta name="twitter:title" content="Music Island — плавающий музыкальный плеер для Windows и Android">
+<meta name="twitter:description" content="Управляйте музыкой на ПК с телефона и наоборот. Скачайте Music Island для Windows и Android с караоке, общей статистикой и статусом в Discord.">
 <meta name="twitter:image" content="https://luviel19.github.io/Music_Island/og-image.png">
 <link rel="icon" href="../favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="48x48" href="../favicon-48.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="../style.css">
-<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Music Island","alternateName":["Music Island for Windows","Dynamic Island для Windows"],"description":"Music Island is a free, open-source Dynamic Island music player for Windows 10/11. Control Spotify, Yandex Music, YouTube and SoundCloud in a beautiful floating desktop widget.","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 10, Windows 11","softwareVersion":"0.3.6","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"url":"https://luviel19.github.io/Music_Island/","downloadUrl":"https://github.com/luviel19/Music_Island/releases/latest","image":"https://luviel19.github.io/Music_Island/og-image.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"luviel19","url":"https://github.com/luviel19"},"codeRepository":"https://github.com/luviel19/Music_Island","inLanguage":["en","ru"]},{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ru","mainEntity":[{"@type":"Question","name":"Music Island бесплатный?","acceptedAnswer":{"@type":"Answer","text":"Да. Приложение бесплатное, с открытым кодом под лицензией MIT. В нём нет рекламы и платных функций."}},{"@type":"Question","name":"Нужен ли Spotify Premium?","acceptedAnswer":{"@type":"Answer","text":"Нет. Остров встраивает официальный веб-плеер Spotify, поэтому работают и Free, и Premium. Реклама в Free играет как в браузере, остров её не блокирует."}},{"@type":"Question","name":"Работает ли на Windows 10 и Windows 11?","acceptedAnswer":{"@type":"Answer","text":"Да, на обеих 64-битных версиях. Для Spotify нужен Microsoft Edge WebView2 Runtime, он входит в современные Windows."}},{"@type":"Question","name":"Почему у Spotify нет лайка и эквалайзера?","acceptedAnswer":{"@type":"Answer","text":"Звук играет внутри встроенной страницы Spotify, которая не отдаёт состояние лайка и перемешивания. Остров показывает только те функции, которые может честно выполнить."}},{"@type":"Question","name":"Это безопасно? Установщик не подписан.","acceptedAnswer":{"@type":"Answer","text":"Исходный код открыт, собственных ключей у приложения нет, вход происходит на официальных страницах сервисов. Установщик не подписан цифровой подписью, поэтому SmartScreen может предупредить. Скачивайте только из официальных релизов и сверяйте SHA-256."}},{"@type":"Question","name":"SoundCloud или YouTube не открываются","acceptedAnswer":{"@type":"Answer","text":"Если сервис недоступен в вашей стране, включите VPN или прокси в меню трея. Он используется только для SoundCloud и YouTube."}},{"@type":"Question","name":"Связан ли проект со Spotify, Яндексом, YouTube или SoundCloud?","acceptedAnswer":{"@type":"Answer","text":"Нет, проект независимый. Все торговые марки принадлежат их владельцам."}}]}]</script>
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Music Island","description":"Управляйте музыкой на ПК с телефона и наоборот. Скачайте Music Island для Windows и Android с караоке, общей статистикой и статусом в Discord.","applicationCategory":"MultimediaApplication","operatingSystem":["Windows 10 x64","Windows 11 x64","Android 8.0+"],"softwareVersion":"0.3.6","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"url":"https://luviel19.github.io/Music_Island/ru/","downloadUrl":["https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Setup-0.3.6.exe","https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Android-0.3.6.apk"],"image":"https://luviel19.github.io/Music_Island/og-image.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"luviel19","url":"https://github.com/luviel19"},"codeRepository":"https://github.com/luviel19/Music_Island","inLanguage":"ru"},{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ru","mainEntity":[{"@type":"Question","name":"Music Island бесплатный?","acceptedAnswer":{"@type":"Answer","text":"Да. Код Music Island открыт по лицензии MIT. У музыкальных сервисов свои условия подписки, входа и показа рекламы."}},{"@type":"Question","name":"Как подключить больше двух устройств?","acceptedAnswer":{"@type":"Answer","text":"В «Пульте» выберите «Через интернет». Покажите код на одном устройстве и введите восемь цифр на другом. Сравните четыре контрольные цифры и подтвердите привязку. Для следующего подключения нажмите «Добавить устройство» на уже связанном плеере."}},{"@type":"Question","name":"Какие данные передаются для статистики?","acceptedAnswer":{"@type":"Answer","text":"Каждый плеер отправляет числовые итоги по последним 4 000 записей истории. Если музыка играет одновременно на двух устройствах, учитывается время каждого. Отключите общие итоги, и при следующей синхронизации данные этого устройства удалятся с сервера. Для работы пульта отдельно передаются сведения о текущем воспроизведении."}},{"@type":"Question","name":"Нужен ли Spotify Premium?","acceptedAnswer":{"@type":"Answer","text":"На Windows работают Free и Premium через официальный веб-плеер Spotify в Microsoft Edge WebView2. В Free остаётся реклама. Для Spotify в острове недоступны лайки, перемешивание и эквалайзер."}},{"@type":"Question","name":"Как подключить Яндекс Музыку?","acceptedAnswer":{"@type":"Answer","text":"Войдите с помощью OAuth-токена, чтобы открыть «Мою волну», «Избранное» и очередь. На компьютере токен хранится в зашифрованном виде. Интеграция использует неофициальный API, который может измениться."}},{"@type":"Question","name":"Можно показывать музыку в Discord с телефона?","acceptedAnswer":{"@type":"Answer","text":"Да. В разделе «Плеер» включите показ музыки и выберите Discord на телефоне или на связанном ПК. Для передачи через компьютер включите показ на обоих устройствах."}},{"@type":"Question","name":"Что делать, если SoundCloud или YouTube не открываются?","acceptedAnswer":{"@type":"Answer","text":"На Windows проверьте настройки VPN или прокси в меню трея. Они действуют только для SoundCloud и YouTube."}}]}]</script>
 </head>
 <body>
 <a class="skip" href="#main">К содержимому</a>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="./"><img src="../favicon-48.png" width="30" height="30" alt="">Music Island</a>
+<header><div class="wrap top">
+  <a class="brand" href="./"><img src="../apple-touch-icon.png" width="38" height="38" alt=""> Music Island</a>
   <nav aria-label="Разделы">
-    <a class="opt" href="#features">Возможности</a><a class="opt" href="#services">Сервисы</a><a class="opt" href="#gallery">Галерея</a><a class="opt" href="#faq">Вопросы</a>
-    <a href="#download">Скачать</a>
-    <a class="lang" href="../" hreflang="en" lang="en">EN</a>
+    <a href="#gallery">Галерея</a><a href="#features">Возможности</a><a href="#services">Сервисы</a><a href="#faq">Вопросы</a><a href="#download">Скачать</a>
   </nav>
+  <div class="links"><a href="https://github.com/luviel19/Music_Island">GitHub ↗</a>
+    <a class="lang" href="../" hreflang="en" lang="en">EN</a>
+  </div>
 </div></header>
-
-<main id="main" class="wrap">
-<section class="hero" aria-labelledby="h1">
-  <div class="island" tabindex="0" role="img" aria-label="Анимированная демонстрация Music Island: свёрнутый остров, раскрытие при наведении, волна, следующий трек и очередь со Spotify">
-    <span class="cv"></span>
-    <span class="t">Night Drive<small>Aurora Lane (демо)</small></span>
-    <span class="bars"><i></i><i></i><i></i><i></i></span>
-    <span class="more"><span class="w"><i class="p" style="height:6px"></i><i class="p" style="height:17px"></i><i class="p" style="height:22px"></i><i class="p" style="height:18px"></i><i class="p" style="height:10px"></i><i class="p" style="height:9px"></i><i class="p" style="height:9px"></i><i class="p" style="height:7px"></i><i class="p" style="height:9px"></i><i class="" style="height:6px"></i><i class="" style="height:14px"></i><i class="" style="height:21px"></i><i class="" style="height:20px"></i><i class="" style="height:12px"></i><i class="" style="height:13px"></i><i class="" style="height:21px"></i><i class="" style="height:21px"></i><i class="" style="height:14px"></i><i class="" style="height:6px"></i><i class="" style="height:10px"></i><i class="" style="height:8px"></i><i class="" style="height:8px"></i><i class="" style="height:8px"></i><i class="" style="height:10px"></i><i class="" style="height:18px"></i><i class="" style="height:21px"></i><i class="" style="height:16px"></i><i class="" style="height:7px"></i></span><span class="c"><span></span><b></b><span class="n"></span></span></span>
+<main id="main">
+<section class="hero wrap" aria-labelledby="h1">
+  <div class="intro">
+    <p class="eyebrow"><a class="release" href="https://github.com/luviel19/Music_Island/releases/tag/v0.3.6">v<span class="ver">0.3.6</span></a> Бесплатно, с открытым кодом</p>
+    <h1 id="h1">Music <span>Island</span></h1>
+    <p class="lead">Плавающий плеер для Windows и Android. Переключайте треки на ПК с телефона, подпевайте по тексту и смотрите общее время прослушивания.</p>
+    <div class="buttons"><a class="get platform-0" href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Setup-0.3.6.exe" data-platform="0">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path fill="currentColor" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></svg>
+    <span><span class="sr">Скачать </span>Windows<small>10/11 x64 · EXE · <span class="size">117 MiB</span></small></span><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+  </a><a class="get platform-1" href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Android-0.3.6.apk" data-platform="1">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.25" stroke-linecap="round" d="M7.5 9 5 4.5M16.5 9 19 4.5"/><path fill="currentColor" fill-rule="evenodd" d="M.6 18.5a11.4 11.4 0 0 1 22.8 0zm6.2-3.4a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1zm10.4 0a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1z"/></svg>
+    <span><span class="sr">Скачать </span>Android<small>8.0+ · APK · <span class="size">17,7 MiB</span></small></span><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+  </a></div>
+    <div class="minor"><a class="release" href="https://github.com/luviel19/Music_Island/releases/tag/v0.3.6">Что нового и SHA-256 ↗</a><a href="#download">Как установить ↓</a></div>
   </div>
-  <h1 id="h1">Бесплатный музыкальный <span class="grad">Dynamic Island</span> для Windows</h1>
-  <p class="lead">Music Island — маленький остров на рабочем столе: показывает, что играет, раскрывается при наведении и управляет Spotify, Яндекс Музыкой, YouTube и SoundCloud. Открытый код, лицензия MIT, Windows 10/11.</p>
-  <div class="cta">
-    <a class="btn dl-link" href="https://github.com/luviel19/Music_Island/releases/latest">⬇ Скачать для Windows</a>
-    <a class="btn ghost" href="https://github.com/luviel19/Music_Island">Открыть на GitHub</a>
-    <a class="btn ghost" href="https://github.com/luviel19/Music_Island/releases">Все релизы</a>
+  <div class="art" role="img" aria-label="Плеер на рабочем столе Windows и на телефоне с Android показывает трек Night Drive">
+    <div class="phone"><img src="../phone.webp" alt="" width="720" height="1600"></div>
+    <img class="player" src="../player.webp" alt="" width="920" height="396">
   </div>
-  <p class="meta">Версия <span id="ver">0.3.6</span> · Windows 10/11 x64 · установщик без подписи (SmartScreen может предупредить) · MIT</p>
-  <div class="badges"><span>Открытый код</span><span>Лицензия MIT</span><span>Без рекламы в приложении</span><span>Windows 10 / 11</span></div>
 </section>
-
-<section class="demo" aria-labelledby="demo-h">
-  <h2 id="demo-h">Как это выглядит</h2>
-  <p class="sub" style="margin-inline:auto">Настоящий интерфейс острова с демонстрационными треками: наведение, перемотка по волне, смена трека и очередь.</p>
-  <div class="frame"><img src="../promo.gif" width="540" height="360" alt="Анимированная демонстрация Music Island: свёрнутый остров, раскрытие при наведении, волна, следующий трек и очередь со Spotify"></div>
-  <p class="cap">Демо с выдуманными треками, записано с настоящего интерфейса приложения.</p>
+<div class="wrap">
+<section id="gallery" aria-labelledby="gal-h">
+  <h2 id="gal-h">Один трек на двух экранах</h2><p class="sub">Так выглядит приложение на ПК и телефоне. Для снимков мы использовали демонстрационные треки и статистику.</p>
+  <div class="showcase" role="group" aria-labelledby="gal-h">
+    <input class="sr" type="radio" name="screen" id="view-remote" checked><label for="view-remote">Пульт</label>
+    <input class="sr" type="radio" name="screen" id="view-stats"><label for="view-stats">Итоги</label>
+    <input class="sr" type="radio" name="screen" id="view-lyrics"><label for="view-lyrics">Караоке</label>
+    <input class="sr" type="radio" name="screen" id="view-desktop"><label for="view-desktop">Остров</label>
+    <figure class="remote">
+      <div class="screen"><img loading="lazy" src="../remote.webp" width="920" height="968" alt="Пульт с четырьмя устройствами и кнопками управления музыкой"></div>
+      <figcaption><h3>Управляйте музыкой с любого устройства</h3><p>Выберите на телефоне свой ПК или на ПК свой телефон. Меняйте громкость, переключайте песни или продолжите слушать на другом устройстве, если на нём доступен трек.</p>
+        <a href="https://github.com/luviel19/Music_Island/blob/main/server/README.ru.md">Как связать устройства ↗</a>
+      </figcaption>
+    </figure>
+    <figure class="stats">
+      <div class="screen"><img loading="lazy" src="../stats.webp" width="920" height="968" alt="Семь часов прослушивания с разбивкой по устройствам"></div>
+      <figcaption><h3>5 ч + 2 ч = 7 ч</h3><p>Пять часов на телефоне и два на ПК попадут в общий итог. Плеер также учитывает прослушивания и пропуски из истории до привязки устройств. История и рейтинги исполнителей остаются на каждом устройстве.</p>
+        <a href="https://github.com/luviel19/Music_Island/blob/main/server/README.ru.md">Как связать устройства ↗</a>
+      </figcaption>
+    </figure>
+    <figure class="lyrics">
+      <div class="screen"><img loading="lazy" src="../lyrics.webp" width="720" height="1600" alt="Караоке на весь экран телефона с подсветкой текущего слова"></div>
+      <figcaption><h3>Сразу к припеву</h3><p>Следите за подсветкой слов, меняйте размер шрифта и нажимайте на строку, чтобы перейти к ней. Если в тексте есть только время начала строк, плеер рассчитывает подсветку слов приблизительно.</p>
+        <a href="../lyrics.webp">Открыть снимок ↗</a>
+      </figcaption>
+    </figure>
+    <figure class="desktop">
+      <div class="screen"><video controls playsinline muted preload="none" poster="../shot-expanded.png" aria-label="Демонстрация острова на ПК с тестовыми треками" src="../promo.mp4"></video></div>
+      <figcaption><h3>Плеер поверх окон</h3><p>Наведите курсор, чтобы раскрыть остров. Нажмите на волну для перемотки, смените трек или загляните в очередь. Перетащите остров к краю экрана и закрепите на месте.</p>
+        <a href="../promo.gif">Посмотреть демонстрацию ↗</a>
+      </figcaption>
+    </figure>
+  </div>
 </section>
 
 <section id="features" aria-labelledby="feat-h">
-  <h2 id="feat-h">Что умеет</h2><p class="sub">Всё перечисленное реализовано в текущем релизе.</p>
-  <div class="grid"><div class="card"><h3>Плавающий остров</h3><p>Поверх окон, раскрывается при наведении, не уходит за экран и встаёт в самый угол. Прозрачные области пропускают клики.</p></div><div class="card"><h3>Несколько сервисов в одном месте</h3><p>Spotify, Яндекс Музыка, SoundCloud, YouTube и любой системный плеер. Переключение с острова или из трея.</p></div><div class="card"><h3>Поиск по сервисам</h3><p>Один запрос ищет в Яндекс Музыке, SoundCloud и YouTube. Одна песня склеивается в одну строку со значками сервисов.</p></div><div class="card"><h3>Волновой прогресс</h3><p>Палочки повторяют форму песни, клик по волне перематывает. Цвета подстраиваются под обложку.</p></div><div class="card"><h3>Эквалайзер на 10 полос</h3><p>Для Яндекс Музыки и SoundCloud: ручная настройка, пресеты и цветная сетка на фоне острова.</p></div><div class="card"><h3>Очередь, лайки, медиаклавиши</h3><p>Список следующих треков, лайки (Яндекс Музыка, SoundCloud), глобальные медиаклавиши, меню в трее, автозапуск с Windows.</p></div></div>
+  <h2 id="feat-h">Во время прослушивания</h2>
+  <div class="grid"><article>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 15H3V4h15v3M5 19h8m-4-4v4M16 10h6v11h-6z"/></svg>
+    <h3>Connect</h3><p>Свяжите до 12 компьютеров и телефонов через интернет. Для групп и общей статистики нужны обновлённые приложения и сервер Connect. По Wi-Fi можно связать одну пару без сервера.</p></article>
+  <article>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H6l-4 4V4h20v13H9M8 9v3m4-5v7m4-5v3"/></svg>
+    <h3>Статус в Discord</h3><p>В профиле видно, что играет. На паузе таймер останавливается и появляется статус «На паузе». Друзья могут скачать Music Island и открыть трек, если у него есть публичная ссылка.</p></article>
+  <article>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M7 15h10"/></svg>
+    <h3>Горячие клавиши Windows</h3><p>Назначьте A, Shift+A или кнопку совместимого руля или геймпада. Список действий раскрывается внутри острова.</p></article>
+  <article>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6"/></svg>
+    <h3>Поиск</h3><p>Ищите одновременно в Яндекс Музыке, SoundCloud и YouTube. Если песня есть в нескольких сервисах, выберите нужный прямо в строке трека.</p></article>
+  <article>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6m4-9v12m5-15v18m5-14v10m4-8v6"/></svg>
+    <h3>Звук и цвет</h3><p>Цвета волны и фона подстраиваются под обложку. Для Яндекс Музыки и SoundCloud есть эквалайзер на 10 полос.</p></article>
+  <article>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zm-11-3 5 3-5 3z"/></svg>
+    <h3>Воспроизведение</h3><p>Настройте паузу при отключении наушников и действие по двойному щелчку. Если есть очередь, за восемь секунд до конца плеер покажет следующий трек.</p></article></div>
 </section>
 
 <section id="services" aria-labelledby="svc-h">
-  <h2 id="svc-h">Поддерживаемые сервисы</h2><p class="sub">Что доступно, зависит от самого сервиса. В таблице только то, что реально работает в острове.</p>
-  <div class="tablewrap"><table>
-    <thead><tr><th scope="col">Функция</th><th scope="col">Spotify</th><th scope="col">Яндекс Музыка</th><th scope="col">YouTube</th><th scope="col">SoundCloud</th><th scope="col">Системный плеер</th></tr></thead>
-    <tbody><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Пауза, следующий, предыдущий, перемотка</th><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Трек, обложка и прогресс в острове</th><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Очередь в острове</th><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="n" aria-label="no">—</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Громкость</th><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="n" aria-label="no">—</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Лайк</th><td><span class="n" aria-label="no">—</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="n" aria-label="no">—</span></td><td><span class="p" aria-label="partly">◐</span></td><td><span class="n" aria-label="no">—</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Перемешивание</th><td><span class="n" aria-label="no">—</span></td><td><span class="p" aria-label="partly">◐</span></td><td><span class="n" aria-label="no">—</span></td><td><span class="n" aria-label="no">—</span></td><td><span class="n" aria-label="no">—</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Эквалайзер на 10 полос</th><td><span class="n" aria-label="no">—</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="n" aria-label="no">—</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="n" aria-label="no">—</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Поиск из острова</th><td><span class="p" aria-label="partly">◐</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="y" aria-label="yes">✓</span></td><td><span class="n" aria-label="no">—</span></td></tr><tr><th scope="row" style="text-align:left;font-weight:600;background:none">Вход</th><td>Ваш аккаунт Spotify</td><td>OAuth-токен</td><td>Не нужен</td><td>Необязателен (для лайков)</td><td>Не нужен</td></tr></tbody>
-  </table></div>
-  <p class="cap"><b class="y">✓</b> работает · <b class="p">◐</b> частично (Spotify: поиск открывает официальную страницу в панели; Яндекс Музыка: перемешивание только в «Избранном»; SoundCloud: для лайков нужен вход) · <b class="n">—</b> недоступно</p>
-</section>
-
-<section aria-labelledby="sp-h">
-  <h2 id="sp-h">Spotify и Яндекс Музыка</h2><p class="sub">Два главных сервиса и то, как они подключаются.</p>
-  <div class="two">
-    <div class="card"><h3>Spotify: официальный веб-плеер</h3><p>Остров встраивает официальный веб-плеер open.spotify.com в Microsoft Edge WebView2. Вы входите на настоящей странице Spotify (Free или Premium), пароль остаётся у Spotify. Без Web API, Client ID, ключей разработчика, извлечения cookie и блокировки рекламы. Воспроизведением управляют медиа-команды Windows, очередь читается со страницы, громкость — звуковая сессия плеера в Windows. Реклама в Free играет как в обычном браузере.</p></div>
-    <div class="card"><h3>Яндекс Музыка: «Моя волна» и избранное</h3><p>«Моя волна» с настройкой по настроению и занятию, избранное, лайки, очередь, эквалайзер и поиск. Вход по OAuth-токену, который хранится на вашем ПК в зашифрованном виде. Используемый API Яндекса неофициальный и может измениться.</p></div>
+  <h2 id="svc-h">Поддерживаемые сервисы</h2><p class="sub">В таблице показаны функции для Windows. На Android приложением Spotify можно управлять через системный плеер.</p>
+  <div class="tablewrap" tabindex="0" role="region" aria-labelledby="svc-h">
+    <table><thead><tr><th scope="col">Функция</th><th scope="col">Spotify</th><th scope="col">Яндекс Музыка</th><th scope="col">YouTube</th><th scope="col">SoundCloud</th><th scope="col">Системный плеер</th></tr></thead>
+    <tbody><tr><th scope="row">Пауза, переключение и перемотка</th><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td></tr>
+    <tr><th scope="row">Обложка и прогресс</th><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td></tr>
+    <tr><th scope="row">Очередь</th><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td></tr>
+    <tr><th scope="row">Громкость</th><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td></tr>
+    <tr><th scope="row">Лайк</th><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="p" aria-hidden="true">◐</span><span class="sr">С ограничениями</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td></tr>
+    <tr><th scope="row">Перемешивание</th><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="p" aria-hidden="true">◐</span><span class="sr">С ограничениями</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td></tr>
+    <tr><th scope="row">Эквалайзер на 10 полос</th><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td></tr>
+    <tr><th scope="row">Поиск</th><td><span class="p" aria-hidden="true">◐</span><span class="sr">С ограничениями</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="y" aria-hidden="true">✓</span><span class="sr">Доступно</span></td><td><span class="n" aria-hidden="true">—</span><span class="sr">Недоступно</span></td></tr></tbody></table>
   </div>
-  <p class="note" style="margin-top:14px">У Spotify в острове нет лайка, перемешивания и эквалайзера: встроенный веб-плеер их не отдаёт, поэтому остров их не имитирует.</p>
-</section>
-
-<section id="gallery" aria-labelledby="gal-h">
-  <h2 id="gal-h">Галерея</h2><p class="sub">Скриншоты острова. Последние два сделаны с демо-треками.</p>
-  <div class="gallery"><figure><img src="../screenshot.png" loading="lazy" alt="Music Island раскрыт: обложка, волна и кнопки управления"><figcaption>Раскрытый остров</figcaption></figure><figure><img src="../screenshot-compact.png" loading="lazy" alt="Music Island в компактном режиме"><figcaption>Компактный остров</figcaption></figure><figure><img src="../shot-expanded.png" loading="lazy" alt="Music Island со Spotify: раскрытый вид с цветной сеткой эквалайзера"><figcaption>Раскрытый вид со Spotify (демо)</figcaption></figure><figure><img src="../shot-queue.png" loading="lazy" alt="Очередь Music Island с логотипами Spotify"><figcaption>Очередь (демо)</figcaption></figure></div>
+  <p class="key"><span><b class="y" aria-hidden="true">✓</b> Доступно</span><span><b class="p" aria-hidden="true">◐</b> С ограничениями</span><span><b class="n" aria-hidden="true">—</b> Недоступно</span></p>
+  <p class="caption">Поиск Spotify открывает веб-плеер. В Яндекс Музыке перемешивание работает в «Избранном». Для лайков в SoundCloud нужен вход.</p>
 </section>
 
 <section id="download" aria-labelledby="dl-h">
-  <div class="dl">
-    <h2 id="dl-h">Скачать Music Island</h2>
-    <p class="sub" style="margin-inline:auto">Бесплатно. Windows 10 или 11, 64 бита. Для Spotify нужен Microsoft Edge WebView2 Runtime (есть в современных Windows).</p>
-    <p><a class="btn dl-link" href="https://github.com/luviel19/Music_Island/releases/latest">⬇ Скачать последний установщик</a></p>
-    <p class="meta"><span id="size"></span></p>
-    <ol style="text-align:left;max-width:560px;margin:18px auto;color:var(--dim)"><li>Скачайте <code>Music-Island-Setup-*.exe</code> из последнего релиза.</li><li>Запустите и выберите папку.</li><li>Остров появится на экране, значок в трее открывает настройки.</li></ol>
-    <p class="note" style="text-align:left;max-width:720px;margin:0 auto">Установщик не имеет цифровой подписи, поэтому Windows SmartScreen может показать «Windows защитила ваш компьютер». Убедитесь, что файл скачан со страницы официального релиза, сверьте его SHA-256 со значением в описании релиза и выберите «Подробнее → Выполнить в любом случае». Не отключайте Защитник Windows. Подробнее: <a href="https://github.com/luviel19/Music_Island/blob/main/SECURITY.md">SECURITY.md</a>.</p>
-  </div>
+  <h2 id="dl-h">Установка Music Island <span class="ver">0.3.6</span></h2>
+  <div class="steps"><div><a class="get platform-0" href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Setup-0.3.6.exe" data-platform="0">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path fill="currentColor" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></svg>
+    <span><span class="sr">Скачать </span>Windows<small>10/11 x64 · EXE · <span class="size">117 MiB</span></small></span><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+  </a><p>Закройте Music Island, если плеер уже запущен. Откройте установщик и выберите папку. Настройки доступны в трее. У установщика нет цифровой подписи, поэтому SmartScreen может показать предупреждение.</p></div><div><a class="get platform-1" href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Android-0.3.6.apk" data-platform="1">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.25" stroke-linecap="round" d="M7.5 9 5 4.5M16.5 9 19 4.5"/><path fill="currentColor" fill-rule="evenodd" d="M.6 18.5a11.4 11.4 0 0 1 22.8 0zm6.2-3.4a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1zm10.4 0a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1z"/></svg>
+    <span><span class="sr">Скачать </span>Android<small>8.0+ · APK · <span class="size">17,7 MiB</span></small></span><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+  </a><p>Откройте подписанный APK на телефоне. Разрешите показ поверх других окон. Доступ к уведомлениям нужен для управления сторонними плеерами, а служба специальных возможностей позволяет нажимать на остров рядом с камерой.</p></div></div>
+  <p class="caption">Сверьте SHA-256 загруженного файла со значением в описании релиза.</p>
+  <div class="minor"><a class="release" href="https://github.com/luviel19/Music_Island/releases/tag/v0.3.6">Что нового и SHA-256 ↗</a><a href="https://github.com/luviel19/Music_Island/releases">Все версии ↗</a><a href="https://github.com/luviel19/Music_Island/blob/main/server/README.ru.md">Настройка Connect ↗</a></div>
 </section>
-
 <section id="faq" aria-labelledby="faq-h">
   <h2 id="faq-h">Вопросы и ответы</h2>
-  <details><summary>Music Island бесплатный?</summary><p>Да. Приложение бесплатное, с открытым кодом под лицензией MIT. В нём нет рекламы и платных функций.</p></details>
-  <details><summary>Нужен ли Spotify Premium?</summary><p>Нет. Остров встраивает официальный веб-плеер Spotify, поэтому работают и Free, и Premium. Реклама в Free играет как в браузере, остров её не блокирует.</p></details>
-  <details><summary>Работает ли на Windows 10 и Windows 11?</summary><p>Да, на обеих 64-битных версиях. Для Spotify нужен Microsoft Edge WebView2 Runtime, он входит в современные Windows.</p></details>
-  <details><summary>Почему у Spotify нет лайка и эквалайзера?</summary><p>Звук играет внутри встроенной страницы Spotify, которая не отдаёт состояние лайка и перемешивания. Остров показывает только те функции, которые может честно выполнить.</p></details>
-  <details><summary>Это безопасно? Установщик не подписан.</summary><p>Исходный код открыт, собственных ключей у приложения нет, вход происходит на официальных страницах сервисов. Установщик не подписан цифровой подписью, поэтому SmartScreen может предупредить. Скачивайте только из официальных релизов и сверяйте SHA-256.</p></details>
-  <details><summary>SoundCloud или YouTube не открываются</summary><p>Если сервис недоступен в вашей стране, включите VPN или прокси в меню трея. Он используется только для SoundCloud и YouTube.</p></details>
-  <details><summary>Связан ли проект со Spotify, Яндексом, YouTube или SoundCloud?</summary><p>Нет, проект независимый. Все торговые марки принадлежат их владельцам.</p></details>
+  <details><summary>Music Island бесплатный?</summary><p>Да. Код Music Island открыт по лицензии MIT. У музыкальных сервисов свои условия подписки, входа и показа рекламы.</p></details>
+  <details><summary>Как подключить больше двух устройств?</summary><p>В «Пульте» выберите «Через интернет». Покажите код на одном устройстве и введите восемь цифр на другом. Сравните четыре контрольные цифры и подтвердите привязку. Для следующего подключения нажмите «Добавить устройство» на уже связанном плеере.</p></details>
+  <details><summary>Какие данные передаются для статистики?</summary><p>Каждый плеер отправляет числовые итоги по последним 4 000 записей истории. Если музыка играет одновременно на двух устройствах, учитывается время каждого. Отключите общие итоги, и при следующей синхронизации данные этого устройства удалятся с сервера. Для работы пульта отдельно передаются сведения о текущем воспроизведении.</p></details>
+  <details><summary>Нужен ли Spotify Premium?</summary><p>На Windows работают Free и Premium через официальный веб-плеер Spotify в Microsoft Edge WebView2. В Free остаётся реклама. Для Spotify в острове недоступны лайки, перемешивание и эквалайзер.</p></details>
+  <details><summary>Как подключить Яндекс Музыку?</summary><p>Войдите с помощью OAuth-токена, чтобы открыть «Мою волну», «Избранное» и очередь. На компьютере токен хранится в зашифрованном виде. Интеграция использует неофициальный API, который может измениться.</p></details>
+  <details><summary>Можно показывать музыку в Discord с телефона?</summary><p>Да. В разделе «Плеер» включите показ музыки и выберите Discord на телефоне или на связанном ПК. Для передачи через компьютер включите показ на обоих устройствах.</p></details>
+  <details><summary>Что делать, если SoundCloud или YouTube не открываются?</summary><p>На Windows проверьте настройки VPN или прокси в меню трея. Они действуют только для SoundCloud и YouTube.</p></details>
 </section>
+</div>
 </main>
-
 <footer><div class="wrap">
-  <p>Автор <a href="https://github.com/luviel19">luviel19</a> · <a href="https://github.com/luviel19/Music_Island">Исходный код</a> · <a href="https://github.com/luviel19/Music_Island/issues">Сообщить об ошибке</a> · <a href="https://github.com/luviel19/Music_Island/blob/main/LICENSE">Лицензия MIT</a></p>
-  <p>Проект не связан со Spotify, Яндексом, YouTube и SoundCloud.</p>
+  <div class="minor"><span>Автор <a href="https://github.com/luviel19">luviel19</a></span><a href="https://github.com/luviel19/Music_Island">Исходный код</a><a href="https://github.com/luviel19/Music_Island/issues">Сообщить об ошибке</a><a href="https://github.com/luviel19/Music_Island/blob/main/LICENSE">Лицензия MIT</a></div>
+  <p>Music Island — независимый проект. Все торговые марки принадлежат их владельцам.</p>
 </div></footer>
-
-<script>
-// Необязательное улучшение: показать актуальную версию и прямую ссылку на установщик. Без JS работает ссылка на страницу релиза.
-(function () {
-  try {
-    fetch('https://api.github.com/repos/luviel19/Music_Island/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j || !j.tag_name) return;
-        var a = (j.assets || []).filter(function (x) { return /^Music-Island-Setup-.*\.exe$/.test(x.name); })[0];
-        document.getElementById('ver').textContent = String(j.tag_name).replace(/^v/, '');
-        if (a) {
-          document.querySelectorAll('.dl-link').forEach(function (el) { el.href = a.browser_download_url; });
-          document.getElementById('size').textContent = a.name + ' · ' + Math.round(a.size / 1048576) + ' MB';
-        }
-      }).catch(function () {});
-  } catch (e) {}
-})();
-</script>
+<script src="../site.js" defer></script>
 </body>
 </html>

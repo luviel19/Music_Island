@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="62" viewBox="0 0 216 62" color="#190d24">
+<rect x="1" y="1" width="214" height="60" rx="15" fill="#ffadc1"/>
+<g transform="translate(21 19)"><path fill="currentColor" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></g>
+<g fill="currentColor" font-family="Segoe UI,Arial,sans-serif"><text x="60" y="29" font-weight="700" font-size="18">Windows</text><text x="60" y="46" font-size="13">10 / 11 x64 · EXE</text></g>
+<path d="M184 21v15m-6-6 6 6 6-6m-14 11h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

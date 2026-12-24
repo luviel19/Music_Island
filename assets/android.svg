@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="62" viewBox="0 0 216 62" color="#190d24">
+<rect x="1" y="1" width="214" height="60" rx="15" fill="#c3b4ff"/>
+<g transform="translate(21 19)"><path stroke="currentColor" stroke-width="1.25" stroke-linecap="round" d="M7.5 9 5 4.5M16.5 9 19 4.5"/><path fill="currentColor" fill-rule="evenodd" d="M.6 18.5a11.4 11.4 0 0 1 22.8 0zm6.2-3.4a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1zm10.4 0a1.05 1.05 0 1 0 0-2.1 1.05 1.05 0 0 0 0 2.1z"/></g>
+<g fill="currentColor" font-family="Segoe UI,Arial,sans-serif"><text x="60" y="29" font-weight="700" font-size="18">Android</text><text x="60" y="46" font-size="13">8.0+ · APK</text></g>
+<path d="M184 21v15m-6-6 6 6 6-6m-14 11h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

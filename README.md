@@ -1,70 +1,106 @@
 <div align="center">
 
-<img src="assets/icon.png" width="112" alt="Music Island logo" />
-
-# Music Island
-
-**A free, open-source Dynamic Island music player for Windows 10/11.**
-Control Spotify, Yandex Music, YouTube and SoundCloud from one floating desktop widget.
-
 **English** · [Русский](README.ru.md)
 
-[![Download](https://img.shields.io/badge/%E2%AC%87%20Download-latest%20release-ff4d94?style=for-the-badge)](https://github.com/luviel19/Music_Island/releases/latest)
-[![Website](https://img.shields.io/badge/Website-luviel19.github.io-7B61FF?style=for-the-badge)](https://luviel19.github.io/Music_Island/)
-[![Releases](https://img.shields.io/badge/Releases-all%20versions-ffb347?style=for-the-badge)](https://github.com/luviel19/Music_Island/releases)
+<a href="https://luviel19.github.io/Music_Island/"><img src="assets/music-island.webp" width="100%" alt="Music Island — the floating Windows player and the Android app"></a>
 
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows11&logoColor=white)
-![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)
-[![Release](https://img.shields.io/github/v/release/luviel19/Music_Island?color=ffb347)](https://github.com/luviel19/Music_Island/releases/latest)
-[![License](https://img.shields.io/github/license/luviel19/Music_Island?color=ff4d94)](LICENSE)
-[![CI](https://github.com/luviel19/Music_Island/actions/workflows/ci.yml/badge.svg)](https://github.com/luviel19/Music_Island/actions/workflows/ci.yml)
+**Music Island is a free, open-source floating music player for Windows and Android.**<br>
+Control your PC from your phone, sing along with synced lyrics and see how much you listened across all your devices.
 
-<br>
+<!-- downloads:start -->
 
-<img src="assets/promo.gif" width="540" alt="Music Island demo: collapsed island, hover to expand, waveform, next track and queue with Spotify" />
+**Download Music Island 0.3.6** · [Release notes and SHA-256](https://github.com/luviel19/Music_Island/releases/tag/v0.3.6)
 
-<sub>Demo with made-up tracks, recorded from the real app interface.</sub>
+<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Setup-0.3.6.exe"><img src="assets/windows.svg" width="216" alt="Download · Windows 10/11 x64 (EXE)"></a>
+&nbsp;
+<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.6/Music-Island-Android-0.3.6.apk"><img src="assets/android.svg" width="216" alt="Download · Android 8.0+ (APK)"></a>
+
+<!-- downloads:end -->
+
+[Website](https://luviel19.github.io/Music_Island/) · [Installation](#install) · [Services](#services) · [Connect server](server/README.ru.md) · [All releases](https://github.com/luviel19/Music_Island/releases)
 
 </div>
 
-<br>
+## Remote control and listening stats
 
-## Why Music Island
+Start a song on your PC, then choose that PC in the remote panel on your phone. Adjust the volume, pause or skip a track. You can also control your phone from your PC.
 
-Music Island is a small always-on-top «island» in the spirit of Apple's Dynamic Island, made for the Windows desktop. Collapsed, it is a thin pill with a live indicator. Hover over it and it expands into the cover, title, a waveform progress bar and playback controls. Colours adapt to the cover art.
+<p align="center">
+  <img src="docs/remote.webp" width="45%" alt="Remote showing four devices with the phone selected">
+  &nbsp;
+  <img src="docs/stats.webp" width="45%" alt="Listening totals showing two hours on this PC and five on the phone">
+</p>
 
-- **One island for several services:** Spotify, Yandex Music, SoundCloud, YouTube and any system media player.
-- **Spotify without developer keys:** the official web player runs inside the island, so Free and Premium both work.
-- **Free and open source** under the MIT license. No ads in the app, no accounts with us, no telemetry.
-- **Stays out of the way:** click-through where transparent, never leaves the screen, snaps into the very corner.
-
-**[⬇ Download the latest release](https://github.com/luviel19/Music_Island/releases/latest)** · Windows 10/11 x64 · the installer is not code-signed (see [Security](#-security-and-verifying-the-download)).
-
-<br>
+**5 hours on your phone plus 2 on your PC gives you 7 hours in the summary.** Connect links up to 12 devices over the internet. Local Wi-Fi supports one pair without a server. Groups and shared stats require updated apps and an updated [Connect server](server/README.ru.md).
 
 ## ✨ Features
 
-| | |
-|---|---|
-| 🏝 **Floating island** | Always on top, expands on hover, draggable, can be pinned, survives Win+D and monitor changes |
-| 🎨 **Appearance** | Album art fills the background without stretching. The visualizer stays on with every background, even when interface animations are disabled |
-| 🔎 **Search across services** | One query searches Yandex Music, SoundCloud and YouTube; the same song is merged into one row with service icons |
-| 🌊 **Waveform progress** | Bars follow the shape of the song, click to seek |
-| 🎚 **10-band equalizer** | Yandex Music and SoundCloud: manual bands, presets, colour grid in the island background |
-| 🧭 **My Wave tuning** | Yandex Music: pick by mood, activity and character of the songs |
-| 📜 **Queue and track card** | Browse upcoming tracks, open details, like songs (where the service supports it) |
-| 🎧 **Controls** | Customize double-clicks, edge snapping and pause on headphone disconnect in the tray. See the next song eight seconds before the switch when a queue is available |
-| ✨ **Motion** | Palette crossfades, a brief expansion on likes and a bass-reactive rim for Yandex Music and SoundCloud |
-| 📱 **PC and Android remote** | Select a device in the remote panel to control playback in either direction. Pair over local Wi-Fi or [deploy Connect](server/README.ru.md) at music.ltunblock.online to connect across networks. |
-| 🎶 **Phone karaoke** | Open the lyric line on the remote or tap the microphone for local playback. Tap a synced line to seek or use Aa to change the font size. |
-| 🎙 **Mini karaoke** | Enable in the tray or from karaoke. Synced lyrics come from LRCLIB. Word timing is estimated when only line timestamps are available |
-| 🎤 **Karaoke lyrics** | A panel under the island with the song lyrics, the current line is highlighted in time with the track (lyrics come from the open LRCLIB database) |
-| ⌨️ **Media keys and tray** | Global media keys, tray menu, autostart with Windows |
-| 🔔 **Update notice** | Checks GitHub Releases and shows a notice with a download button (it does not install anything by itself) |
+- **Floating island.** Hover over the desktop widget for artwork, controls and the queue. Click the waveform to seek. On Android, place the island beside or below the camera cutout.
+- **Yandex Music, SoundCloud and YouTube.** Search all three services in one query. Use the 10-band equalizer for Yandex Music and SoundCloud, or tune My Wave by mood and activity.
+- **Spotify and system media.** Music Island on Windows includes an embedded Spotify web player. On Android, use the system player to control the Spotify app.
+- **Karaoke.** Follow a single line in the island or open full-screen lyrics. Tap a synced line to jump to it. Word timing is estimated when LRCLIB supplies line timestamps only.
+- **Discord Rich Presence.** Share the song, artwork and playing or paused status. Friends can download Music Island from your activity and open songs that have a public link.
+- **Windows shortcuts.** Assign single keys, key combinations or buttons on a wheel or gamepad. Choose the action from a list inside the island.
+- **Appearance and controls.** Colours follow the album art. Customize edge snapping, double-click actions and pausing on headphone disconnect. When a queue is available, preview the next song eight seconds before the switch.
 
-<br>
+<details>
+<summary><b>Watch the desktop island expand and preview karaoke on Android</b></summary>
+
+<p align="center">
+  <img src="assets/promo.gif" width="58%" alt="Desktop island expanding to show the waveform, track switch and queue">
+  &nbsp;
+  <img src="docs/lyrics.webp" width="22%" alt="Full-screen Android karaoke highlighting the current word">
+</p>
+
+The screenshots and demo use the app interface with sample data. The interface is in Russian.
+
+</details>
+
+<a name="install" id="install"></a>
+
+## 📥 Installation
+
+**Windows 10 or 11, x64.** Download the EXE above. Quit Music Island if it is running, launch the installer and choose a folder. Open settings from the tray icon.
+
+**Android 8.0 or later.** Download and open the APK on your phone. You can install it over 0.3.5 without uninstalling the old app. Open the overlay setting in Music Island to display the island above other apps. Notification access enables controls for other players. The accessibility service enables taps near the camera cutout.
+
+> [!NOTE]
+> The APK is signed with the project key. The Windows installer is unsigned, so SmartScreen may show a warning. Compare the SHA-256 of your download with the matching [release notes](https://github.com/luviel19/Music_Island/releases).
+
+### Sign-in on Windows
+
+| Service | How to connect |
+|---|---|
+| **Yandex Music** | The island explains how to get a token and shows a paste button. The token is stored only on your PC, encrypted |
+| **SoundCloud** | Listening works without sign-in. For likes, paste the `oauth_token` cookie value |
+| **Spotify** | Choose “Spotify”, press “Connect account” and sign in on the Spotify page |
+| **YouTube, system player** | No sign-in |
+
+### Windows shortcuts
+
+In Player settings, choose an action from the list, click the shortcut field and press a key, a combination such as Shift+A or a controller button. Select “Задать” to save it. WinMM supports up to 32 buttons and the POV hat on compatible wheels and gamepads. Single-key shortcuts also apply while typing in other apps. Windows may reserve some combinations.
+
+### Device groups and statistics
+
+[Update Connect](server/README.ru.md) and both clients to use internet groups of up to 12 PCs and phones. Show a code, enter it on another device and confirm the matching digits. Use Add device to expand the group. Only link trusted devices. Select a device to control, or open connection settings to rename this player or remove a device. Local Wi-Fi still connects one pair.
+
+The summary combines listening time, play counts, skips and hourly activity from the linked players. Each device contributes numeric totals from up to 4,000 recent history entries, including plays before pairing. History and artist and song rankings stay local. Turn off shared statistics in Player settings to remove this device’s summary on the next sync.
+
+### Discord Rich Presence
+
+Turn on music sharing under **Player → Discord**. The activity shows “Играет” while playing and “На паузе” when paused. Music Island sends the title and artist to Discord, plus timing, a public track link and artwork URL when available. Pausing keeps the song and its paused position visible without a running timer. The download button links to the latest GitHub release. Public tracks also have an open-track button.
+
+On Android, use the local Discord app or a paired PC. Turn sharing off to change the destination. For a paired PC, opt in on both devices. Local PC playback takes priority. Update both apps for Wi-Fi and the Connect server for internet forwarding.
+
+### VPN or proxy for SoundCloud and YouTube
+
+If a service is blocked in your country, open **VPN/proxy** in the tray menu and paste a link from the clipboard: a VPN subscription link (hysteria2 servers are tried in turn), a `hysteria2://…` link, or `socks5://host:port` / `http://host:port`. Only **SoundCloud and YouTube** (with their sign-in and captchas) go through it; other services connect directly. The link is stored encrypted and VPN is toggled with one checkbox in the tray.
+
+<a name="services" id="services"></a>
 
 ## 🎵 Supported services
+
+This table covers Windows. Android uses system media controls for Spotify.
 
 | Feature | Spotify | Yandex Music | YouTube | SoundCloud | System player |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -78,9 +114,8 @@ Music Island is a small always-on-top «island» in the spirit of Apple's Dynami
 | Search from the island | ◐ opens the official page in a panel | ✅ | ✅ | ✅ | — |
 | Sign-in | Your Spotify account | OAuth token | Not needed | Optional (likes) | Not needed |
 
-The table lists only what works in the current release. A missing function is hidden in the interface instead of being faked.
-
-### 🟢 Spotify in detail
+<details>
+<summary><b>How Spotify works on Windows</b></summary>
 
 Spotify is connected **through the official web player** `open.spotify.com` embedded in Microsoft Edge WebView2 (a helper process `SpotifyHost.exe`, source in [`native/spotify-host`](https://github.com/luviel19/Music_Island/tree/main/native/spotify-host)).
 
@@ -92,62 +127,9 @@ Spotify is connected **through the official web player** `open.spotify.com` embe
 - Spotify Desktop and a separate Edge window are not needed. The WebView2 Runtime ships with current Windows 10/11.
 
 > [!NOTE]
-> The embedded web player does not expose like or shuffle state, so Spotify has no like, shuffle or equalizer in the island. These are limits of the method, not bugs.
+> The embedded web player does not expose like or shuffle state, so Spotify has no like, shuffle or equalizer in the island.
 
-<br>
-
-## 🖼 Screenshots
-
-<p align="center">
-  <img src="assets/screenshot.png" width="420" alt="Music Island expanded: cover, waveform and controls" />
-  <img src="docs/shot-queue.png" width="420" alt="Music Island queue with Spotify logos (demo tracks)" />
-</p>
-<p align="center">
-  <img src="assets/screenshot-compact.png" width="320" alt="Music Island in compact mode" />
-  <img src="docs/shot-expanded.png" width="420" alt="Music Island with Spotify, expanded (demo tracks)" />
-</p>
-
-<br>
-
-## 📥 Installation
-
-1. Download `Music-Island-Setup-*.exe` from the **[latest release](https://github.com/luviel19/Music_Island/releases/latest)**.
-2. Run the installer, choose a folder and wait for it to finish.
-3. The island appears on the screen. The tray icon opens the settings.
-
-> [!NOTE]
-> The installer is **not digitally signed**, so Windows SmartScreen may show “Windows protected your PC”. Verify the download first (see below), then choose **More info → Run anyway**. Do not turn off Windows Defender.
-
-### Sign-in
-
-| Service | How to connect |
-|---|---|
-| **Yandex Music** | The island explains how to get a token and shows a paste button. The token is stored only on your PC, encrypted |
-| **SoundCloud** | Listening works without sign-in. For likes, paste the `oauth_token` cookie value |
-| **Spotify** | Choose “Spotify”, press “Connect account” and sign in on the Spotify page |
-| **YouTube, system player** | No sign-in |
-
-### Controls and device groups
-
-In Player settings, pick a command from the inline list and record a single key, a combination such as Shift+A, or a button on a Windows game controller. WinMM supports up to 32 buttons and the POV hat on compatible wheels and gamepads. Single-key shortcuts also apply while typing in other apps. Windows may reserve some combinations.
-
-[Update Connect](server/README.ru.md) and both clients to use internet groups of up to 12 PCs and phones. Show a code, enter it on another device and confirm the matching digits. Use Add device to expand the group. Select a device to control, or open connection settings to rename this player or remove a device. Local Wi-Fi still connects one pair.
-
-The summary combines listening time, play counts, skips and hourly activity from the linked players. The server stores numeric summaries for each device. History and artist and song rankings stay local. Turn off shared statistics in Player settings to remove this device’s summary on the next sync.
-
-### Discord Rich Presence
-
-Turn on music sharing under **Player → Discord**. While playing, Music Island sends the title and artist to Discord, plus timing, a public track link and artwork URL when available. Pausing keeps the song and its paused position visible without a running timer. The download button links to the latest GitHub release. Public tracks also have an open-track button.
-
-On Android, use the local Discord app or a paired PC. Turn sharing off to change the destination. For a paired PC, opt in on both devices. Local PC playback takes priority. Update both apps for Wi-Fi and the Connect server for internet forwarding.
-
-For direct Android builds, put your own `DiscordSocialSdk-1.11.25943.zip` beside `package.json` and run `gradlew.bat -PrequireDiscordSdk=true :app:assembleRelease` from `android` with NDK 27.2.12479018 and CMake 3.22.1. Builds without the archive and flag support forwarding via PC. Keep the SDK and the extracted AAR out of Git.
-
-### VPN or proxy for SoundCloud and YouTube
-
-If a service is blocked in your country, open **VPN/proxy** in the tray menu and paste a link from the clipboard: a VPN subscription link (hysteria2 servers are tried in turn), a `hysteria2://…` link, or `socks5://host:port` / `http://host:port`. Only **SoundCloud and YouTube** (with their sign-in and captchas) go through it; other services connect directly. The link is stored encrypted and VPN is toggled with one checkbox in the tray.
-
-<br>
+</details>
 
 ## ❓ FAQ
 
@@ -160,13 +142,13 @@ Yes. It is free and open source under the MIT license. The app has no ads and no
 <details>
 <summary><b>Do I need Spotify Premium?</b></summary>
 
-No. The island opens the regular Spotify web player, so Free (with ads, as in a browser) and Premium both work.
+No. The Windows app opens the regular Spotify web player. Both Free with ads and Premium work.
 </details>
 
 <details>
 <summary><b>Why does Spotify have no like or equalizer?</b></summary>
 
-Audio plays inside the embedded Spotify page, which does not expose like or shuffle state. The island only shows functions it can perform honestly.
+Audio plays inside the embedded Spotify page, which does not expose like or shuffle state. You can use the equalizer with Yandex Music and SoundCloud.
 </details>
 
 <details>
@@ -187,14 +169,13 @@ It should not: transparent areas are click-through. When collapsed it occupies o
 No. It is an independent project and all trademarks belong to their owners.
 </details>
 
-<br>
-
 ## 🔒 Security and verifying the download
 
-- The installer is **not code-signed**. SmartScreen may warn about unknown publishers. Download only from the [official releases](https://github.com/luviel19/Music_Island/releases) and compare the SHA-256 hash printed in the release notes:
+- The installer is **not code-signed**. SmartScreen may warn about unknown publishers. Download only from the [official releases](https://github.com/luviel19/Music_Island/releases) and compare the SHA-256 hash with the release notes. In PowerShell, use the command for your download.
 
   ```powershell
-  Get-FileHash .\Music-Island-Setup-0.2.15.exe -Algorithm SHA256
+  Get-FileHash .\Music-Island-Setup-*.exe -Algorithm SHA256
+  Get-FileHash .\Music-Island-Android-*.apk -Algorithm SHA256
   ```
 
 - Sign-in tokens (Yandex Music, SoundCloud, VPN link) are stored encrypted with Windows (Electron `safeStorage`). The Spotify session lives in the WebView2 profile in `%APPDATA%\Music Island\spotify-profile`.
@@ -203,14 +184,14 @@ No. It is an independent project and all trademarks belong to their owners.
 
 ## ⚠️ Limitations
 
-- Windows 10 and 11 only.
+- Windows 10/11 x64 and Android 8.0+ are supported. There are no builds for iOS, macOS or Linux.
 - Yandex Music and SoundCloud use unofficial APIs, which may change without notice.
-- Spotify works through the embedded web player. The queue and “My music” are read from the Spotify page and may break if Spotify changes its layout. Ads in the Free plan play as in a normal web player; the island does not block them.
+- On Windows, Spotify works through the embedded web player. The queue and “My music” are read from the Spotify page and may break if Spotify changes its layout. Ads in the Free plan play as in a normal web player; the island does not block them.
 - Zvuk and VK are not supported: the first has bot protection, the second has a closed API.
 
-<br>
-
 ## 🛠 Build from source
+
+### Windows
 
 Requires Windows 10/11 and [Node.js](https://nodejs.org) 20+.
 
@@ -224,7 +205,14 @@ npm start
 
 Installer: `npm run dist` produces `dist/Music-Island-Setup-*.exe`. For the VPN mode put `hysteria.exe` into `bin/` (it is not part of the repository). Tests: `npm test`. Website checks: `node scripts/check-site.js`.
 
-### Architecture
+### Android
+
+With JDK 17 and Android SDK 34, run `gradlew.bat :app:assembleDebug` on Windows or `./gradlew :app:assembleDebug` on Linux from the `android` directory. A debug build has a different signature and cannot update an official installation.
+
+For direct Android builds, put your own `DiscordSocialSdk-1.11.25943.zip` beside `package.json` and run `gradlew.bat -PrequireDiscordSdk=true :app:assembleRelease` from `android` with NDK 27.2.12479018 and CMake 3.22.1. Builds without the archive and flag support forwarding via PC. Keep the SDK and the extracted AAR out of Git.
+
+<details>
+<summary><b>Architecture</b></summary>
 
 Each service is a **provider** made of two parts:
 
@@ -244,21 +232,21 @@ The contract is described in `src/providers/registry.js`. A provider lists its a
 ├── providers/               main-process providers (+ SMTC bridge in PowerShell)
 ├── native/spotify-host/     Spotify web player on WebView2 (C#, .NET Framework 4.8)
 ├── src/                     island interface (app.js, search.js, audio-fx.js, providers/)
+├── android/                 Android app sharing the interface in src/
+├── server/                  Connect server for device groups
 ├── docs/                    GitHub Pages site (built by scripts/build-site.js)
 ├── promo/                   demo recording tools and publication drafts
 ├── scripts/                 site build and checks
 └── tests/                   logic tests (npm test)
 ```
 
-<br>
+</details>
 
 ## 🤝 Contributing
 
 Bug reports and ideas are welcome in **[Issues](https://github.com/luviel19/Music_Island/issues)**. Pull requests are welcome too: read [CONTRIBUTING.md](CONTRIBUTING.md) first (run `npm test`, keep changes focused, don't add features that can't be verified).
 
-## 👤 Author
-
-Made by **[luviel19](https://github.com/luviel19)** · [MIT License](LICENSE)
+**[luviel19](https://github.com/luviel19)** · [MIT License](LICENSE) · [CI](https://github.com/luviel19/Music_Island/actions/workflows/ci.yml)
 
 ## 📜 Disclaimer
 

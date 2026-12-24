@@ -9,3 +9,7 @@ Thanks for your interest! / Спасибо за интерес к проекту
 - **Setup:** Windows 10/11, Node.js 20+, `npm install`, `npm run build:spotify`, `npm start`.
 
 Commits: short imperative messages in English or Russian. / Сообщения коммитов: короткие, по делу, на английском или русском.
+
+## Website and downloads
+
+Run `node scripts/build-site.js` to regenerate the site and download blocks in both READMEs offline. After publishing a stable release, run `node scripts/build-site.js --refresh` with GitHub CLI installed. This reads the latest public release and updates `scripts/site-release.json` only when both the installer and the APK are available. Run `node scripts/check-site.js` and commit the manifest, README files and generated pages together.
