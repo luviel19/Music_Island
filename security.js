@@ -81,7 +81,7 @@ function sanitizeStored(raw, sources) {
 const PROVIDER_IDS = ['ym', 'sc', 'yt', 'sp', 'media'];
 const INVOKE = new RegExp(`^(studio:[a-zA-Z]{1,32}|settings:(get|set)|update:(get|open)|open:external|lyrics:get|lastfm:(status|login|logout|state)|(${PROVIDER_IDS.join('|')}):[A-Za-z]{1,32})$`);
 const SEND = new Set(['studio:state','studio:mirror','studio:reply','studio:output','win:ignore', 'win:focusable', 'win:box', 'win:drag-start', 'win:drag-move', 'win:drag-end']);
-const RECEIVE = new Set(['studio:remote','update', 'settings', 'cmd', 'shift']);
+const RECEIVE = new Set(['studio:button','studio:discord','studio:remote','update', 'settings', 'cmd', 'shift']);
 
 // Сервисы, чьи аудиопотоки нужны эквалайзеру (Яндекс Музыка и SoundCloud)
 const MEDIA_HOST = /(^|\.)(yandex\.(net|ru|com|by|kz|uz)|sndcdn\.com|soundcloud\.com)$/i;

@@ -127,9 +127,17 @@ Spotify is connected **through the official web player** `open.spotify.com` embe
 | **Spotify** | Choose “Spotify”, press “Connect account” and sign in on the Spotify page |
 | **YouTube, system player** | No sign-in |
 
+### Controls and device groups
+
+In Player settings, pick a command from the inline list and record a single key, a combination such as Shift+A, or a button on a Windows game controller. WinMM supports up to 32 buttons and the POV hat on compatible wheels and gamepads. Single-key shortcuts also apply while typing in other apps. Windows may reserve some combinations.
+
+[Update Connect](server/README.ru.md) and both clients to use internet groups of up to 12 PCs and phones. Show a code, enter it on another device and confirm the matching digits. Use Add device to expand the group. Select a device to control, or open connection settings to rename this player or remove a device. Local Wi-Fi still connects one pair.
+
+The summary combines listening time, play counts, skips and hourly activity from the linked players. The server stores numeric summaries for each device. History and artist and song rankings stay local. Turn off shared statistics in Player settings to remove this device’s summary on the next sync.
+
 ### Discord Rich Presence
 
-Turn on music sharing under **Player → Discord**. While playing, Music Island sends the title and artist to Discord, plus timing, a public track link and artwork URL when available. Pausing clears the activity.
+Turn on music sharing under **Player → Discord**. While playing, Music Island sends the title and artist to Discord, plus timing, a public track link and artwork URL when available. Pausing keeps the song and its paused position visible without a running timer. The download button links to the latest GitHub release. Public tracks also have an open-track button.
 
 On Android, use the local Discord app or a paired PC. Turn sharing off to change the destination. For a paired PC, opt in on both devices. Local PC playback takes priority. Update both apps for Wi-Fi and the Connect server for internet forwarding.
 

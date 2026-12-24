@@ -70,15 +70,16 @@ internal object DiscordBridge {
         }
         val title = track.optString("title").trim()
         if (title.isEmpty()) { stop(); return status }
-        val artist = track.optString("artists").ifBlank { "Music Island" }
+        val artist = track.optString("displayState").ifBlank { track.optString("artists").ifBlank { "Music Island" } }
+        val paused = track.optBoolean("paused")
         val duration = track.optLong("durationMs").coerceIn(0L,86_400_000L)
         val position = track.optLong("currentMs").coerceIn(0L,duration)
-        val start = if (duration > 0) System.currentTimeMillis() - position else 0L
+        val start = if (!paused && duration > 0) System.currentTimeMillis() - position else 0L
         val cover = track.optString("cover")
         val url = track.optString("url")
         val signature = listOf(title,artist,cover,url,duration).joinToString("\u0000")
         handler.removeCallbacks(expire)
-        handler.postDelayed(expire, if(duration > 0) minOf(26000L,duration-position+3500L) else 26000L)
+        handler.postDelayed(expire, if(!paused && duration > 0) minOf(26000L,duration-position+3500L) else 26000L)
         if (previous == signature && kotlin.math.abs(previousStart-start) <= 2500 && status == "direct")
             return status
         fun label(s: String) = (if (s.length < 2) "$s ♪" else s).toByteArray()
@@ -88,7 +89,7 @@ internal object DiscordBridge {
             previousStart = start
             sentAt = SystemClock.elapsedRealtime()
             publish(BuildConfig.DISCORD_ID, label(title), label(artist), cover.toByteArray(),
-                    url.toByteArray(), start, start+duration)
+                    url.toByteArray(), start, if (paused) 0L else start+duration)
             status = "sending"
             handler.removeCallbacks(callbacks)
             handler.post(callbacks)

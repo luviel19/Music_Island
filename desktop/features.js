@@ -4,7 +4,7 @@ const {safeStorage}=require('electron'),fs=require('node:fs');
 const path=require('node:path');
 const {createDiscord}=require('./discord');
 module.exports=function({handle,on,send,watch}){
-  let wall,keys={};const discord=createDiscord({changed:status=>send('studio:discord',status)}),pending=new Map();
+  let wall,controller;const discord=createDiscord({changed:status=>send('studio:discord',status)}),pending=new Map();
   const link=require('./connect').create(path.join(app.isPackaged?process.resourcesPath:path.resolve(__dirname,'..'),'bin','AudioWatch.exe'),
     act=>new Promise(resolve=>{
       const id=require('node:crypto').randomUUID();
@@ -14,7 +14,7 @@ module.exports=function({handle,on,send,watch}){
     }));
   on('studio:reply',(_,id,result)=>pending.get(id)?.(result));
   on('studio:state',(_,s)=>link.update(s));
-  handle('studio:presence',(data,remote)=>discord.update(data,remote===true));
+  handle('studio:presence',(data,remote,sender)=>discord.update(data,remote===true,sender));
   handle('studio:discordStatus',()=>discord.status());
   handle('studio:account',(action,value)=>{
     const file=path.join(app.getPath('userData'),'connect.bin');
@@ -39,18 +39,30 @@ module.exports=function({handle,on,send,watch}){
     if(action==='copy'&&link.status().qr)clipboard.writeText(link.status().qr.url);
     return link.status();
   });
-  const commands=['next','prev','toggle','like','mini','queue','full','stats','volumeUp','volumeDown','sleep','history','look'];
+  let retry,enabled=false;
+  const keys=require('./shortcuts').shortcuts({globalShortcut,send,watchPad});
+  app.whenReady().then(()=>keys.configure());
+  function watchPad(value){
+    enabled=value;clearTimeout(retry);
+    if(!value){controller?.stdin.end();controller=null;return}
+    if(controller||process.platform!=='win32')return;
+    const exe=path.join(app.isPackaged?process.resourcesPath:path.resolve(__dirname,'..'),'bin','AudioWatch.exe');
+    if(!fs.existsSync(exe))return;
+    const child=controller=require('node:child_process').spawn(exe,['--buttons'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+    child.stdin.on('error',()=>{});child.on('error',()=>{});
+    require('node:readline').createInterface({input:child.stdout}).on('line',key=>{
+      if(child===controller)keys.button(key);
+    });
+    child.once('close',()=>{
+      if(controller!==child)return;
+      controller=null;
+      if(enabled)retry=setTimeout(()=>watchPad(true),4000);
+    });
+  }
+  handle('studio:learn',value=>keys.learn(value===true));
   handle('studio:config',({game,duck,output,discordEnabled,hotkeys})=>{
     watch(!!game,!!duck,!!output);discord.set(discordEnabled===true);
-    const next={};
-    for(const [cmd,key] of Object.entries(hotkeys||{})){
-      if(!commands.includes(cmd)||! /^(Control\+)?(Alt\+)?(Shift\+)?([0-9A-Z]|F([1-9]|1[0-2])|Space|Up|Down|Left|Right)$/.test(key)||!key.includes('+'))continue;
-      if(keys[cmd]===key){next[cmd]=key;continue}
-      try{if(globalShortcut.register(key,()=>send('cmd',cmd)))next[cmd]=key;else throw Error()}
-      catch{if(keys[cmd])next[cmd]=keys[cmd]}
-    }
-    for(const [cmd,key] of Object.entries(keys))if(next[cmd]!==key)globalShortcut.unregister(key);
-    keys=next;return {keys,discordStatus:discord.status()};
+    return {keys:keys.configure(hotkeys),discordStatus:discord.status()};
   });
   handle('studio:share',png=>{
     if(typeof png!=='string'||!png.startsWith('data:image/png;base64,')||png.length>6000000)throw Error('PNG');
@@ -71,5 +83,5 @@ module.exports=function({handle,on,send,watch}){
     Menu.buildFromTemplate(template).popup();
   });
   on('studio:mirror',(_,data)=>{if(wall&&!wall.isDestroyed())wall.webContents.send('frame',data)});
-  app.on('before-quit',()=>{link.stop();discord.set(false);wall?.close()});
+  app.on('before-quit',()=>{keys.close();link.stop();discord.set(false);wall?.close()});
 };

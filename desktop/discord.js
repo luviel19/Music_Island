@@ -11,8 +11,12 @@ function createDiscord({connect = name => net.createConnection(name), clock = Da
   changed = () => {}, schedule = setTimeout, unschedule = clearTimeout} = {}) {
   let enabled = false, client = null, ready = false, index = 0, retry, watchdog;
   let sent, nonce, responseTimeout, failure = false, lastStatus, ack = false;
-  const local = {timeline: Discord.timeline()}, phone = {timeline: Discord.timeline()};
-  const active = () => local.track ? local : phone.track ? phone : null;
+  const local = {timeline: Discord.timeline()}, phones = new Map();
+  const active = () => {
+    if (local.track && !local.track.paused) return local;
+    const remote=[...phones.values()];
+    return remote.find(side=>!side.track.paused) || (local.track ? local : remote[0]);
+  };
 
   function status() {
     if (!enabled) return 'off';
@@ -20,7 +24,7 @@ function createDiscord({connect = name => net.createConnection(name), clock = Da
     if (!ready) return 'waiting';
     if (!active()) return 'idle';
     if (!ack) return 'sending';
-    return active() === phone ? 'phone' : 'pc';
+    return active() === local ? 'pc' : 'phone';
   }
   function notify() {
     const next = status();
@@ -104,6 +108,7 @@ function createDiscord({connect = name => net.createConnection(name), clock = Da
   }
   function reset(side) {
     unschedule(side.timeout);
+    if(side.id)phones.delete(side.id);
     side.track = null;
     side.timeline = Discord.timeline();
   }
@@ -113,7 +118,7 @@ function createDiscord({connect = name => net.createConnection(name), clock = Da
     if (enabled) {notify();open();}
     else {
       unschedule(retry);unschedule(watchdog);
-      reset(local);reset(phone);publish();
+      reset(local);for(const side of phones.values())reset(side);publish();
       unschedule(responseTimeout);
       const old = client;
       client = null;ready = false;sent = undefined;index = 0;failure = false;ack = false;
@@ -122,10 +127,19 @@ function createDiscord({connect = name => net.createConnection(name), clock = Da
     }
     return status();
   }
-  function update(data, remote=false) {
+  function update(data, remote=false, sender='phone') {
     if (!enabled) return 'off';
-    const side = remote ? phone : local;
     const clean = presence(data);
+    let side=local;
+    if(remote){
+      const id=typeof sender==='string'&&/^[a-f0-9-]{36}$/.test(sender)?sender:'phone';
+      side=phones.get(id);
+      if(!side){
+        if(!clean||phones.size>=12)return status();
+        side={id,timeline:Discord.timeline()};
+        phones.set(id,side);
+      }
+    }
     const now = clock();
     if (!clean) reset(side);
     else {
@@ -134,7 +148,7 @@ function createDiscord({connect = name => net.createConnection(name), clock = Da
       side.start = next.start;
       unschedule(side.timeout);
       // A closed player, stopped Android service or a lost pair must not leave a stale song.
-      const ttl = clean.durationMs ? Math.min(Discord.lease, clean.durationMs-clean.currentMs+3500) : Discord.lease;
+      const ttl = !clean.paused && clean.durationMs ? Math.min(Discord.lease, clean.durationMs-clean.currentMs+3500) : Discord.lease;
       side.timeout = schedule(()=>{reset(side);publish();},ttl);
       side.timeout?.unref?.();
     }

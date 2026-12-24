@@ -22,7 +22,7 @@ svg { width: 20px; height: 20px; display: block; }
   --w: 240px; --h: 38px; --r: 19px;
   position: absolute; top: 0; left: 0;
   width: var(--w); height: var(--h); border-radius: var(--r);
-  background: #090a10; overflow: hidden;
+  background: #090a10; overflow: hidden; overflow: clip;
   translate: -50% 0;
   transform: translateY(var(--sink, 0px)) rotate(var(--lean, 0deg)) scale(var(--zoom, 1));
   box-shadow: 0 8px 28px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .07);

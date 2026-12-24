@@ -59,6 +59,10 @@ Java_com_luviel_musicisland_DiscordBridge_publish(
             button.SetUrl(link);
             activity.AddButton(button);
         }
+        discordpp::ActivityButton download;
+        download.SetLabel("Скачать Music Island");
+        download.SetUrl("https://github.com/luviel19/Music_Island/releases/latest");
+        activity.AddButton(download);
         client->UpdateRichPresence(activity,[request](const discordpp::ClientResult &result) {
             if (request == generation.load()) outcome = result.Successful() ? 1 : -1;
         });

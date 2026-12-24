@@ -48,7 +48,7 @@ const IslandProtocol=(()=>{
     const image=text(data.cover,512);
     if(typeof data.cover==='string'&&data.cover.length<=512&&
        /^https:\/\/(?:avatars\.yandex\.(?:net|ru)|i(?:[1-4])?\.sndcdn\.com|i\.scdn\.co|i\.ytimg\.com|img\.youtube\.com|lh3\.googleusercontent\.com)\/[a-zA-Z0-9_.\/-]+$/.test(image)&&!image.includes('..'))cover=image;
-    return {source,id:url&&source!=='sc'?id:'',title,artists,durationMs,currentMs,cover,url};
+    return {source,id:url&&source!=='sc'?id:'',title,artists,durationMs,currentMs,cover,url,paused:data.paused===true};
   }
   function command({action,data}){
     if(action==='presence')return {action,data:presence(data)};
@@ -59,6 +59,21 @@ const IslandProtocol=(()=>{
     if(action==='transfer')return {action,data:{track:shareable(data.track),currentMs:num(data.currentMs),queue:array(data.queue,19).map(shareable)}};
     throw Error('unsupported');
   }
-  return {state,command,presence};
+  // Local calendar day, duration, play count, skip count and 24 hours.
+  // '*' is the combined bucket for days outside the 30-day view.
+  function totals(days){
+    if(!Array.isArray(days)||days.length>32)throw Error('days');
+    const seen=new Set();
+    return days.map(row=>{
+      if(!Array.isArray(row)||row.length!==28)throw Error('day');
+      const [date,ms,count,skips,...hours]=row;
+      if(typeof date!=='string'||! /^(?:\*|\d{4}-\d{2}-\d{2})$/.test(date)||seen.has(date))throw Error('date');
+      seen.add(date);
+      if(row.slice(1).some(n=>!Number.isSafeInteger(n)||n<0||n>4e11)||
+         count>4000||skips>count||hours.reduce((a,b)=>a+b,0)!==ms)throw Error('counts');
+      return row;
+    });
+  }
+  return {state,command,presence,totals};
 })();
 if(typeof module!=='undefined')module.exports=IslandProtocol;

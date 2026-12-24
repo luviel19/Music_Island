@@ -2,12 +2,19 @@
 window.MI = (() => {
   const phone=!!window.Android, panel=$('#studio'), full=$('#immersive'), library=MusicLibrary.create(localStorage);
   document.documentElement.classList.toggle('mobile',phone);
-  const defaults={theme:'cover',viz:'bars',minimal:false,haptic:true,ring:false,history:true,game:false,duck:false,output:true};
+  const defaults={theme:'cover',viz:'bars',minimal:false,haptic:true,ring:false,history:true,syncStats:true,game:false,duck:false,output:true};
   const pref={...defaults};
   try { Object.assign(pref,JSON.parse(localStorage.getItem('island:style')||'{}')); } catch {}
   const bands=new Float32Array(28), rim=document.createElement('canvas'), dust=document.createElement('canvas');
   rim.width=rim.height=210;rim.id='artRing';$('.top').prepend(rim);
   dust.width=460;dust.height=220;dust.id='dust';$('.ambience').append(dust);
+  let reports=[];
+  function receiveStats(next){
+    const changed=JSON.stringify(next)!==JSON.stringify(reports);
+    reports=next;
+    if(changed&&tab==='stats')render(true);
+  }
+  const statistics=()=>pref.history&&pref.syncStats?MusicLibrary.totals(library.all()):null;
   const record=()=>{if(pref.history)library.update(S.source,T.track,T.playing,posNow())};
   setInterval(record,1000); window.addEventListener('pagehide',()=>{record();library.save()});
   const skip=()=>library.skip();
@@ -303,8 +310,12 @@ window.MI = (() => {
     }
     if(!showDiscordFirst)window.LinkUI?.discordControls(body);
     section(body,'Данные на этом устройстве');
-    toggle(body,'История и статистика',pref.history,on=>{pref.history=on;apply();library.update(S.source,null,false,0)});
-    const clear=actionButton('Очистить историю',()=>{if(!clear.dataset.armed){clear.textContent='Подтвердить очистку';clear.dataset.armed='1';return}library.clear();render(true);notice('История очищена')},'trash','pill danger');
+    toggle(body,'История и статистика',pref.history,on=>{pref.history=on;apply();library.update(S.source,null,false,0);window.LinkUI?.refreshStats()});
+    toggle(body,'Общие итоги в Connect',pref.syncStats,on=>{
+      pref.syncStats=on;apply();window.LinkUI?.refreshStats();
+    });
+    body.append($el('p','muted','Связанные устройства суммируют время, прослушивания и пропуски. В Connect хранятся числа по дням и часам. Список треков остаётся здесь.'));
+    const clear=actionButton('Очистить историю',()=>{if(!clear.dataset.armed){clear.textContent='Подтвердить очистку';clear.dataset.armed='1';return}library.clear();window.LinkUI?.refreshStats();render(true);notice('История очищена')},'trash','pill danger');
     body.append(clear);
   }
   function empty(root,glyph,title,text){
@@ -318,18 +329,33 @@ window.MI = (() => {
     for(const n of [1,7,30,0])options.append(btn(periods[n],()=>{period=n;render()},period===n?'pill selected':'pill'));
     const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()+1-period);
     const rows=library.all().filter(r=>r.ms>=1000&&(!period||r.start>=+date));
-    const s=MusicLibrary.stats(rows);
+    const remote=pref.syncStats&&pref.history?reports:[];
+    const s=MusicLibrary.combined(rows,remote,period?+date:0);
     body.append(options);
-    if(!rows.length){empty(body,'stats','Пока нет статистики',pref.history?'Включи музыку, чтобы увидеть время прослушивания и любимые треки.':'Включи историю во вкладке «Плеер».');return}
+    if(!s.count){empty(body,'stats','Пока нет статистики',pref.history?'Включи музыку, чтобы увидеть время прослушивания и любимые треки.':'Включи историю во вкладке «Плеер».');return}
     const big=$el('div','big-stat');
-    big.append($el('b','',fmtTime(s.time)),$el('span','','Прослушиваний '+rows.length+'  ·  Пропусков '+s.skips));
+    big.append($el('b','',fmtTime(s.time)),$el('span','','Прослушиваний '+s.count+'  ·  Пропусков '+s.skips));
     const bars=$el('div','hours'),max=Math.max(...s.hours);
     s.hours.forEach((v,i)=>{const a=$el('i');a.style.height=Math.max(4,100*v/max)+'%';a.title=i+' ч · '+fmtTime(v);bars.append(a)});
     const labels=$el('div','hour-axis');for(const h of ['00','06','12','18','24'])labels.append($el('span','',h));
     const chart=$el('div','activity-chart');chart.append(big,bars,labels);body.append(chart);
+    if(remote.length){
+      section(body,'По устройствам');
+      const own=s.time-s.devices.reduce((sum,d)=>sum+d.time,0);
+      for(const device of [{id:null,time:own},...s.devices]){
+        const row=$el('div','rank');
+        row.append($el('span','',device.id?LinkUI.deviceName(device.id):'Это устройство'),$el('b','',fmtTime(device.time)));
+        body.append(row);
+      }
+    }
+    if(window.LinkUI?.statsError())body.append($el('p','muted','Не удалось обновить общие итоги. Повторим автоматически.'));
     body.append(btn(phone?'Поделиться карточкой':'Копировать карточку',async()=>{
-      await host.raw('studio:share',SoundArt.card(rows,periods[period],ACC));notice(phone?'Выбери приложение':'Карточка скопирована');
+      await host.raw('studio:share',SoundArt.card(rows,periods[period],ACC,s));notice(phone?'Выбери приложение':'Карточка скопирована');
     },'main-button'));
+    if(remote.length){
+      if(!rows.length)return;
+      body.append($el('p','muted','Рейтинги треков и исполнителей на этом устройстве'));
+    }
     for(const [name,list] of [['На повторе',s.songs],['Исполнители',s.artists]]){
       section(body,name);
       for(const [i,[k,v]] of list.entries()){
@@ -613,7 +639,7 @@ window.MI = (() => {
       bands:Array.from(bands),color:ACC,mode:pref.viz,playing:T.playing,position:posNow(),duration:T.dur});
     if(ring)bridge.send('mi:beat',String(ACC),bands[1]*.5+bands[2]*.5);
   },65);
-  return {state,open,back,syncSettings,remoteStage:()=>stageRemote&&S.sub==='stage',render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
+  return {state,open,back,syncSettings,statistics,receiveStats,remoteStage:()=>stageRemote&&S.sub==='stage',render,record,skip,command,volume,draggable,visual,notice,resolve,immersive,
     pinned:()=>S.open&&(!!screen||S.sub==='studio'),moved:()=>Date.now()<dragEnd,consumeClick:e=>phone&&Date.now()<suppress&&!!zone(e),
     needsLyrics:()=>mirror||S.sub==='stage'||window.LinkUI?.lyricMode(),prefs,setPrefs,
     gain:()=>duck*fade, options:pref, ui:{btn,section,toggle,el:$el,field,setSlider}, get tab(){return tab}};

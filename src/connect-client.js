@@ -1,11 +1,13 @@
 // The only public endpoint. A connection is initiated explicitly, then resumed from native storage.
-function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetcher=fetch,relay=null}) {
-  const ui={mode:'cloud',phase:'idle',online:false,peer:null,qr:null,code:'',proof:'',error:'',checking:false,ips:[],saved:false};
+function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetcher=fetch,relay=null,statistics=null,received=()=>{},preferences=null}) {
+  const ui={mode:'cloud',phase:'idle',online:false,peer:null,qr:null,code:'',proof:'',error:'',checking:false,ips:[],saved:false,devices:[],self:null,target:null,extra:null,host:false,statsError:false};
   const base='https://music.ltunblock.online/v1/';
   let token='',generation=0,controller=null,stamp='',online=false,watching=false,observing=false;
   let activeLan=false,duplex=false,tickTime=0,nextStatus=0,busy=false,polling=false;
   let posting=false,lastSig='',lastSent=0,retry=0,nextPoll=0,lastPosition=0;
   let probe=true,shortUntil=0,started=0;
+  let extraToken='',extraBusy=false,nextExtra=0;
+  let statsVersion='',lastStats='',nextStats=0,nextUpload=0,statsBusy=false,statsDirty=true;
   const remote=(action,data)=>raw('studio:remote',{action,data});
   const fault=(failure,status=0)=>Object.assign(Error('Connect'),{failure,status});
   function errorMsg(e){
@@ -20,8 +22,9 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
       case 'bridge':return 'Android не смог выполнить запрос Connect. Перезапусти остров.';
       case 'busy':return 'Подожди завершения подключения.';
     }
+    if(e.status===409)return 'Группа заполнена. Можно привязать до 12 устройств.';
     if(e.status===429)return 'Слишком много попыток. Подожди минуту.';
-    if(e.status===404)return 'Код истёк или уже использован. Запроси новый на ПК.';
+    if(e.status===404)return 'Код истёк или уже использован. Запроси новый на другом устройстве.';
     if(e.status===401||e.status===410)return 'Сеанс завершён. Подключись заново.';
     if(e.status===403)return 'Проверь код подтверждения.';
     if(e.status===400)return 'Действие недоступно для этого источника.';
@@ -30,7 +33,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     return 'Не удалось подключиться к music.ltunblock.online. Проверь сеть и повтори попытку.';
   }
   let requestId=0;
-  async function androidApi(op,payload,signal){
+  async function androidApi(op,payload,signal,credential){
     const id=++requestId;
     let timer,cancel;
     try{
@@ -42,7 +45,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
         timer=setTimeout(cancel,op==='poll'?19000:op==='run'?39000:32000);
         signal?.addEventListener('abort',cancel,{once:true});
       });
-      const result=await Promise.race([relay(id,op,token,payload).catch(()=>{throw fault('bridge')}),stopped]);
+      const result=await Promise.race([relay(id,op,credential,payload).catch(()=>{throw fault('bridge')}),stopped]);
       if(!result)throw fault('bridge');
       if(result.failure){
         const err=fault(result.failure,result.status);
@@ -57,26 +60,26 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
       signal?.removeEventListener('abort',cancel);
     }
   }
-  async function api(op,body={},signal){
+  async function api(op,body={},signal,credential=token){
     if(signal?.aborted)throw fault('aborted');
     const payload=JSON.stringify(body);
     if(phone&&relay){
-      try{return await androidApi(op,payload,signal)}
+      try{return await androidApi(op,payload,signal,credential)}
       catch(e){
         if(!e.unsent||signal?.aborted||!['dns','network','connect','timeout'].includes(e.failure))throw e;
         // A browser with its own resolver may still be able to reach Connect.
-        try{return await webApi(op,payload,signal)}catch(fallback){throw fallback.status?fallback:e}
+        try{return await webApi(op,payload,signal,credential)}catch(fallback){throw fallback.status?fallback:e}
       }
     }
-    return webApi(op,payload,signal);
+    return webApi(op,payload,signal,credential);
   }
-  async function webApi(op,payload,signal){
+  async function webApi(op,payload,signal,credential){
     const c=new AbortController(),abort=()=>c.abort();
     signal?.addEventListener('abort',abort,{once:true});
     const timer=setTimeout(abort,op==='poll'?19000:op==='run'?26000:18000);
     try {
       const headers={'Content-Type':'application/json'};
-      if(token)headers.Authorization='Bearer '+token;
+      if(credential)headers.Authorization='Bearer '+credential;
       const response=await fetcher(base+op,{method:'POST',headers,body:payload,credentials:'omit',
         redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:c.signal});
       if(!response.ok){
@@ -95,7 +98,9 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     token='';stamp='';lastSig='';activeLan=false;duplex=false;
     probe=true;shortUntil=started=0;ui.checking=false;
     online=watching=observing=false;retry=nextStatus=nextPoll=lastSent=0;
-    Object.assign(ui,{phase:'idle',online:false,peer:null,qr:null,proof:'',code:'',error:'',saved:false});
+    extraToken=statsVersion=lastStats='';nextStats=nextUpload=nextExtra=0;statsBusy=extraBusy=false;statsDirty=true;
+    received([]);
+    Object.assign(ui,{version:null,devices:[],self:null,target:null,extra:null,host:false,statsError:false,phase:'idle',online:false,peer:null,qr:null,proof:'',code:'',error:'',saved:false});
   }
   function paired(){
     ui.phase='paired';ui.qr=null;ui.code='';ui.proof='';ui.saved=true;ui.error='';retry=nextPoll=0;probe=true;
@@ -119,29 +124,133 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
   }
   async function invite(code){
     if(ui.saved||ui.phase!=='idle')throw Error('Сначала завершите текущее подключение');
-    if(phone&&!/^\d{8}$/.test(code))throw Error('Введите 8 цифр с экрана ПК');
+    const joining=code!==undefined;
+    if(joining&&!/^\d{8}$/.test(code))throw Error('Введите 8 цифр с другого устройства');
+    ui.host=!joining;
     ui.mode='cloud';ui.phase='loading';ui.error='';render();
     const g=++generation;
     try{
-      const data=await api(phone?'join':'create',phone?{code}:{});
+      const data=await api(joining?'join':'create',joining?(phone?{code}:{code,kind:'pc'}):{kind:phone?'phone':'pc'});
       if(g!==generation)return;
       if(!/^[a-f0-9]{64}$/.test(data.token))throw Error('session');
       token=data.token;ui.code=data.code||'';ui.proof=data.proof||'';
-      ui.until=Date.now()+data.expiresIn;ui.phase=phone?'confirm':'waiting';
-      if(!phone)ui.qr=await raw('studio:qr',ui.code);
+      ui.until=Date.now()+data.expiresIn;ui.phase=joining?'confirm':'waiting';
+      if(!phone&&!joining)ui.qr=await raw('studio:qr',ui.code);
       nextStatus=Date.now()+900;
     }catch(e){if(g===generation){stop();ui.error=errorMsg(e)}}
     render();
   }
   async function approve(){
-    if(ui.phase!=='confirm'||phone||!ui.proof)return;
+    if(ui.phase!=='confirm'||!ui.host||!ui.proof)return;
     const g=generation;
     try{
       await api('approve',{proof:ui.proof});if(g!==generation)return;
       await save();render();
     }catch(e){throw Error(e.status?errorMsg(e):'Не удалось подтвердить связь. Проверьте подключение.')}
   }
+  // A second invitation has its own temporary credential. It never replaces
+  // the saved one and does not suspend playback, incoming commands or polling.
+  async function add(){
+    if(ui.mode!=='cloud'||!ui.self||ui.extra)return;
+    const invitation=ui.extra={phase:'loading'};
+    render();
+    try{
+      const data=await api('invite');
+      if(invitation!==ui.extra)return;
+      extraToken=data.token;
+      Object.assign(invitation,{phase:'waiting',code:data.code,until:Date.now()+data.expiresIn});
+      nextExtra=Date.now()+900;
+      if(!phone)invitation.qr=await raw('studio:qr',data.code);
+    }catch(e){
+      if(invitation===ui.extra){ui.extra=null;extraToken='';render();throw Error(errorMsg(e))}
+    }
+    render();
+  }
+  async function cancelAdd(){
+    const secret=extraToken;
+    ui.extra=null;extraToken='';render();
+    if(secret)await api('revoke',{},undefined,secret).catch(()=>{});
+  }
+  async function extraStatus(){
+    const item=ui.extra;
+    if(!item||!extraToken||extraBusy||Date.now()<nextExtra)return;
+    extraBusy=true;nextExtra=Date.now()+1100;
+    try{
+      const data=await api('status',{},undefined,extraToken);
+      if(ui.extra===item)Object.assign(item,{phase:data.phase,proof:data.proof,error:''});
+    }catch(e){
+      if(ui.extra!==item)return;
+      if([401,410].includes(e.status)||Date.now()>=item.until){
+        ui.extra=null;extraToken='';reconnect();
+      }else item.error=errorMsg(e);
+    }finally{extraBusy=false;render()}
+  }
+  async function approveAdd(){
+    const item=ui.extra;
+    if(!item?.proof||!extraToken)return;
+    try{await api('approve',{proof:item.proof},undefined,extraToken)}
+    catch(e){throw Error(errorMsg(e))}
+    if(ui.extra===item){ui.extra=null;extraToken='';reconnect();render()}
+  }
+  async function removeDevice(target){
+    if(!target||target===ui.self||!ui.devices.some(d=>d.id===target))return;
+    const g=generation;
+    let result;
+    try{result=await api('revoke',{target})}catch(e){throw Error(errorMsg(e))}
+    if(g!==generation)return;
+    if(result.closed)return forget(true);
+    ui.devices=ui.devices.filter(d=>d.id!==target);
+    ui.peer=null;online=ui.online=false;
+    statsDirty=true;nextStats=0;
+    reconnect();render();
+  }
+  async function rename(name){
+    if(!ui.self)return;
+    try{await api('rename',{name});reconnect()}
+    catch(e){throw Error(e.status===409?'Это имя уже занято':errorMsg(e))}
+  }
+  function select(target){
+    if(target===ui.target||target===ui.self||!ui.devices.some(d=>d.id===target))return;
+    ui.target=target;ui.peer=null;ui.online=online=false;
+    try{preferences?.setItem('island:target',target)}catch{}
+    reconnect();render();
+  }
+  async function syncStats(){
+    if(!statistics||!ui.self||statsBusy||Date.now()<nextStats)return;
+    const g=generation;
+    statsBusy=true;nextStats=Date.now()+15000;
+    try{
+      // A peer changing its numbers should only trigger a read. Otherwise
+      // several active players can continually provoke each other to upload.
+      const upload=Date.now()>=nextUpload;
+      const days=upload?statistics():undefined;
+      const sig=upload?JSON.stringify(days):lastStats;
+      if(upload)nextUpload=Date.now()+15000;
+      if(!statsDirty&&sig===lastStats)return;
+      statsDirty=false;
+      const result=await api('stats',sig===lastStats?{}:{days});
+      if(g!==generation)return;
+      const reports=result.reports.filter(d=>d.id!==ui.self).map(d=>({id:d.id,days:IslandProtocol.totals(d.days)}));
+      lastStats=sig;statsVersion=result.version;ui.statsError=false;
+      received(sig==='null'?[]:reports);
+      if(!statsDirty)nextStats=nextUpload;
+    }catch{
+      if(g===generation){statsDirty=true;ui.statsError=true;nextUpload=0;nextStats=Date.now()+15000}
+    }finally{if(g===generation)statsBusy=false}
+  }
+  function refreshStats(){
+    statsDirty=true;nextStats=nextUpload=0;
+    if(ui.phase==='paired')void syncStats();
+  }
   function receive(peer){
+    if(Array.isArray(peer.devices)&&peer.self){
+      if(ui.target!==peer.target)ui.peer=null;
+      ui.devices=peer.devices;ui.self=peer.self;ui.target=peer.target;
+      ui.version=peer.version;
+      if(statsVersion!==peer.version&&!statsDirty){
+        statsDirty=true;nextStats=Math.min(nextStats,Date.now()+750);
+      }
+    }
     online=ui.online=!!peer.online;ui.error='';ui.checking=false;retry=0;
     if(!online)ui.peer=null;
     else if(peer.state)ui.peer={...IslandProtocol.state(peer.state),at:Date.now()};
@@ -153,7 +262,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     let result='ok';
     try{
       const cmd=IslandProtocol.command(job);
-      const response=await execute(cmd);
+      const response=await execute(cmd,job.sender);
       if(cmd.action==='presence')result=response;
     }
     catch(e){result=e.message==='auth'?'Войдите в музыкальный сервис':'Плеер не смог выполнить команду'}
@@ -173,6 +282,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     started=Date.now();
     const short=!lan&&started<shortUntil;
     const body={watch:observing,stamp,online:!lan&&(probe||short)?undefined:online,watching};
+    if(!lan){body.version=ui.version;if(ui.target)body.target=ui.target}
     probe=false;
     try {
       const msg=await (lan?remote('pulse',body):api('poll',body,c.signal));
@@ -250,6 +360,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
       if(g!==generation)return;
       if(typeof saved==='string'&&/^[a-f0-9]{64}$/.test(saved)){
         token=saved;ui.mode='cloud';paired();
+        try{ui.target=preferences?.getItem('island:target')||null}catch{}
       }else if(!phone){
         const lan=await raw('studio:connect','status',false);
         if(g===generation&&lan?.active)lanStatus(lan);
@@ -277,6 +388,10 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     }
     if(ui.phase==='paired'){
       void poll();
+      if(ui.mode==='cloud'){
+        if(ui.extra)void extraStatus();
+        if(statistics&&ui.self&&Date.now()>=nextStats)void syncStats();
+      }
       if(Date.now()>tickTime){tickTime=Date.now()+380;void push()}
     }
     if((token&&ui.phase!=='paired')||(!token&&ui.mode==='lan'&&(!phone||!duplex)&&(visible||activeLan)))void status();
@@ -295,10 +410,12 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     if(ui.mode!=='cloud'||ui.phase!=='paired')return;
     if(networkChanged||!polling||Date.now()-started>15000)reconnect();
   }
-  async function run(action,data){
-    if(!ui.online)throw Error('Устройство не в сети');
+  async function run(action,data,target=ui.target){
+    const available=ui.self?ui.devices.some(d=>d.id===target&&d.id!==ui.self&&d.online):ui.online;
+    if(!available||ui.error)throw Error('Устройство не в сети');
     let body;
     try{body=IslandProtocol.command({action,data})}catch{throw Error('Источник не поддерживает это действие')}
+    if(ui.self&&target)body.target=target;
     let reply;
     try{
       reply=await (ui.mode==='cloud'?api('run',body):phone?remote(action,body.data):raw('studio:peer',body));
@@ -306,7 +423,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
     if(action==='presence'&&['off','idle','pc','phone','waiting','sending','error'].includes(reply?.result))return reply.result;
     if(reply?.result!=='ok')throw Error(reply?.result||'Нет ответа от плеера');
   }
-  return {ui,init,step,run,approve,invite,forget,scan,activeLan:()=>activeLan,
+  return {ui,init,step,run,approve,invite,forget,scan,add,rename,approveAdd,cancelAdd,removeDevice,select,refreshStats,activeLan:()=>activeLan,
     observing:()=>watching,fast:()=>!!token||activeLan||watch(),
     mode(value){if(ui.phase==='idle'){ui.error='';ui.mode=value;nextStatus=0;render()}},
     async local(ip){lanStatus(await raw('studio:connect','start',ip));render()},

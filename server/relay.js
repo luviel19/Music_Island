@@ -2,19 +2,13 @@
 const http=require('node:http');
 const {randomInt,randomBytes,createHash}=require('node:crypto');
 const {room}=require('../desktop/room');
+const {sqlite,limit:maxDevices}=require('./groups');
+const {totals}=require('../src/connect-protocol');
 const makeToken=()=>randomBytes(32).toString('hex');
 const digest=token=>createHash('sha256').update(token).digest('hex');
 const digits=n=>String(randomInt(10**n)).padStart(n,'0');
 const fail=(status,error)=>{throw Object.assign(Error(error),{status})};
 
-function sqlite(filename){
-  const db=new (require('node:sqlite').DatabaseSync)(filename);
-  db.exec('PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS pairs(pc TEXT PRIMARY KEY,phone TEXT UNIQUE NOT NULL);');
-  const get=db.prepare('SELECT pc,phone FROM pairs WHERE pc=? OR phone=?');
-  const add=db.prepare('INSERT INTO pairs(pc,phone) VALUES(?,?)');
-  const del=db.prepare('DELETE FROM pairs WHERE pc=?');
-  return {find:id=>get.get(id,id),add:p=>add.run(p.pc,p.phone),remove:p=>del.run(p.pc),close:()=>db.close()};
-}
 function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
   const pending=new Map(), codes=new Map(), rooms=new Map(),limits=new Map();
   function limit(key,max,interval=60000){
@@ -26,7 +20,16 @@ function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
     }
     if(++b.n>max)fail(429,'slow');
   }
-  function drop(p){pending.delete(p.pc);if(p.phone)pending.delete(p.phone);codes.delete(p.code)}
+  function drop(p){pending.delete(p.host);if(p.guest)pending.delete(p.guest);codes.delete(p.code)}
+  function invite(kind,owner){
+    if(pending.size>=4000)fail(503,'busy');
+    if(owner&&store.list(owner.groupId).length>=maxDevices)fail(409,'full');
+    const token=makeToken();
+    let code;do{code=digits(8)}while(codes.has(code));
+    const p={host:digest(token),owner,kind,code,until:Date.now()+ttl};
+    pending.set(p.host,p);codes.set(code,p);
+    return {token,code,expiresIn:ttl};
+  }
   function expire(){
     const now=Date.now();
     for(const p of pending.values())if(now>=p.until)drop(p);
@@ -56,53 +59,73 @@ function createRelay({store,trustProxy=false,ttl=180000,hold=13000}={}){
       if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(415,'json');
       const ip=trustProxy&&req.headers['x-real-ip']||req.socket.remoteAddress;
       const op=req.url.slice(4);
-      if(op==='create'||op==='join')limit('pair:'+ip,18);
+      if(['create','join','invite'].includes(op))limit('pair:'+ip,18);
       const chunks=[];let size=0;
       for await(const part of req){size+=part.length;if(size>(op==='state'?92160:40000))fail(413,'limit');chunks.push(part)}
       const body=JSON.parse(Buffer.concat(chunks).toString());
       if(!body||typeof body!=='object'||Array.isArray(body))fail(400,'json');
-      if(op==='create'){
-        if(pending.size>=4000)fail(503,'busy');
-        const token=makeToken();
-        let code;do{code=digits(8)}while(codes.has(code));
-        const p={pc:digest(token),code,until:Date.now()+ttl};
-        pending.set(p.pc,p);codes.set(code,p);
-        return send(200,{token,code,expiresIn:ttl});
-      }
+      if(op==='create')return send(200,invite(body.kind==='phone'?'phone':'pc'));
       if(op==='join'){
         const p=codes.get(body.code);
-        if(!p||p.phone||Date.now()>=p.until)fail(404,'invalid');
-        const token=makeToken();p.phone=digest(token);p.proof=digits(4);
-        pending.set(p.phone,p);
+        if(!p||p.guest||Date.now()>=p.until)fail(404,'invalid');
+        const token=makeToken();
+        p.guest=digest(token);p.guestKind=body.kind==='pc'?'pc':'phone';p.proof=digits(4);
+        pending.set(p.guest,p);
         return send(200,{token,proof:p.proof,expiresIn:p.until-Date.now()});
       }
       const auth=/^Bearer ([\da-f]{64})$/.exec(req.headers.authorization||'');
       if(!auth)fail(401,'login');
-      const id=digest(auth[1]),p=pending.get(id);
+      const hash=digest(auth[1]),p=pending.get(hash);
       if(p){
-        limit(id,150);
+        limit(hash,150);
         if(op==='revoke'){drop(p);return send(200,{ok:true})}
         if(p.until<=Date.now()){drop(p);fail(410,'expired')}
-        if(op==='status')return send(200,{phase:p.phone?'confirm':'waiting',proof:p.proof,expiresIn:p.until-Date.now()});
-        if(op!=='approve'||id!==p.pc||!p.phone||p.proof!==body.proof)fail(403,'confirmation');
-        store.add(p);drop(p);
-        return send(200,{phase:'paired',side:'pc'});
+        if(op==='status')return send(200,{phase:p.guest?'confirm':'waiting',proof:p.proof,expiresIn:p.until-Date.now()});
+        if(op!=='approve'||hash!==p.host||!p.guest||p.proof!==body.proof)fail(403,'confirmation');
+        const team=store.add(p);
+        drop(p);
+        rooms.get(team)?.sync(store.list(team));
+        return send(200,{phase:'paired',side:p.kind});
       }
-      const pair=store.find(id);
-      if(!pair){limit('invalid:'+ip,100);fail(401,'login')}
-      const side=id===pair.pc?'pc':'phone';
+      const device=store.find(hash);
+      if(!device){limit('invalid:'+ip,100);fail(401,'login')}
+      const {id,groupId:team,kind}=device;
       limit(id,900);
-      if(op==='status')return send(200,{phase:'paired',side});
-      if(op==='revoke'){
-        store.remove(pair);rooms.get(pair.pc)?.close();rooms.delete(pair.pc);
+      if(op==='status')return send(200,{phase:'paired',side:kind});
+      if(op==='invite')return send(200,invite(kind,{hash,id,groupId:team}));
+      if(op==='rename'){
+        store.rename(device,body.name);
+        rooms.get(team)?.sync(store.list(team));
         return send(200,{ok:true});
       }
-      if(!rooms.has(pair.pc))rooms.set(pair.pc,room({hold}));
-      const channel=rooms.get(pair.pc);
-      if(op==='poll')return send(200,await channel.poll(side,body,res));
-      if(op==='state'){channel.post(side,body);return send(200,{ok:true})}
-      if(op==='run'){limit('run:'+id,65);return send(200,{result:await channel.ask(side,body)})}
-      if(op==='reply'){channel.answer(side,body);return send(200,{ok:true})}
+      if(op==='revoke'){
+        const target=body.target??id;
+        const left=store.remove(device,target);
+        if(!left.length){rooms.get(team)?.close();rooms.delete(team)}
+        else rooms.get(team)?.sync(left);
+        for(const item of pending.values()){
+          if(item.owner?.groupId===team&&(!left.length||item.owner.id===target))drop(item);
+        }
+        return send(200,{ok:true,closed:!left.length});
+      }
+      if(!rooms.has(team))rooms.set(team,room({hold,members:store.list(team)}));
+      const channel=rooms.get(team);
+      if(op==='stats'){
+        limit('stats:'+id,30);
+        if('days' in body){
+          const data=body.days===null?null:totals(body.days);
+          if(store.save(device,data))channel.changed();
+        }
+        return send(200,{reports:store.others(device),version:channel.version()});
+      }
+      if(op==='poll'){
+        const value=await channel.poll(id,body,res);
+        if(value.revoked)fail(401,'closed');
+        return send(200,value);
+      }
+      if(op==='state'){channel.post(id,body);return send(200,{ok:true})}
+      if(op==='run'){limit('run:'+id,90);return send(200,{result:await channel.ask(id,body)})}
+      if(op==='reply'){channel.answer(id,body);return send(200,{ok:true})}
       fail(404,'route');
     }catch(err){
       send(err.status||400,{error:err.status?err.message:'request'});

@@ -45,8 +45,7 @@ const SoundArt = (() => {
     }
     g.restore();
   }
-  function card(rows,period,color) {
-    const report=MusicLibrary.stats(rows);
+  function card(rows,period,color,report=MusicLibrary.stats(rows)) {
     const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;
     const g=canvas.getContext('2d'); g.fillStyle='#0c0c14'; g.fillRect(0,0,1080,1350);
     const bg=g.createRadialGradient(940,60,0,940,60,1020);
@@ -63,11 +62,11 @@ const SoundArt = (() => {
     const peak=Math.max(1,...report.hours);
     paint(g,'bars',report.hours.map(v=>v/peak),920,234,0,color);g.restore();
     for(let i=0;i<4;i++)label(i*6+' ч',775,30,450,85+i*229,muted);
-    label('ЛЮБИМЫЙ ИСПОЛНИТЕЛЬ',895,28,600,80,accent);
+    label(report.devices?.length?'ИСПОЛНИТЕЛЬ НА ЭТОМ УСТРОЙСТВЕ':'ЛЮБИМЫЙ ИСПОЛНИТЕЛЬ',895,28,600,80,accent);
     label(report.artists[0]?.[0]||'—',971,62,700);
-    label('ТРЕК НА ПОВТОРЕ',1080,28,600,80,accent);
+    label(report.devices?.length?'ТРЕК НА ЭТОМ УСТРОЙСТВЕ':'ТРЕК НА ПОВТОРЕ',1080,28,600,80,accent);
     label(report.songs[0]?.[0]||'—',1151,57,700);
-    label('Прослушиваний  '+rows.length+'      Пропусков  '+report.skips,1271,34,500,80,muted);
+    label('Прослушиваний  '+(report.count??rows.length)+'      Пропусков  '+report.skips,1271,34,500,80,muted);
     return canvas.toDataURL('image/png');
   }
   return {themes,modes,paint,card};

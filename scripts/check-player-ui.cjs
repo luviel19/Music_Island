@@ -43,6 +43,10 @@ const run = async (browser, width, height, phone, quick) => {
         };
         window.sent = [];
         const call = (n, a) => {
+          if(n==='studio:relay'&&window.fakeReply){
+            const result=window.fakeReply(a[1],JSON.parse(a[3]||'{}'));
+            return {ok:true,data:{status:200,body:JSON.stringify(result)}};
+          }
           if (n === 'settings:set') Object.assign(settings, a[0]);
           const data = {
             'settings:get': settings,
@@ -51,7 +55,8 @@ const run = async (browser, width, height, phone, quick) => {
             'ym:wave': { tracks: tracks.map((x) => ({ ...x, available: true })), batchId: 'test' },
             'ym:favIds': [],
             'studio:connect': { ips: [{ name: 'Wi-Fi', ip: '192.168.1.1' }] },
-            'studio:config': { keys: {} },
+            'studio:config': { keys: a[0]?.hotkeys || {} },
+            'studio:account': a[0] === 'read' ? window.testAccount : null,
             'studio:discordAvailable': true,
             'studio:discordStatus': 'direct',
             'studio:presence': a[0] ? (phone ? 'direct' : 'pc') : 'idle',
@@ -74,7 +79,7 @@ const run = async (browser, width, height, phone, quick) => {
         } else
           window.electronBridge = {
             invoke: async (n, ...a) => { sent.push([n,...a]);return call(n, a); },
-            on: () => {},
+            on: (name, cb) => {if(name==='studio:button') window.pressButton=cb},
             send: (...a) => sent.push(a),
           };
       } +
@@ -162,7 +167,10 @@ return {state:island.dataset.state,bad,center:d?Math.round(d.x+d.width/2-b.x-b.w
   assert.equal(await ev("sent.filter(([name])=>name==='studio:presence').at(-1)[1].artists"),'Север');
   await shot('discord-on');
   await ev('host.setPlaying(false)');
-  await page.waitForFunction(()=>sent.filter(([name])=>name==='studio:presence').at(-1)?.[1]===null);
+  await page.waitForFunction(()=>sent.filter(([name])=>name==='studio:presence').at(-1)?.[1]?.paused===true);
+  assert.equal(await ev("sent.filter(([name])=>name==='studio:presence').at(-1)[1].currentMs"),71000);
+  await ev('host.setPlaying(true)');
+  await page.waitForFunction(()=>sent.filter(([name])=>name==='studio:presence').at(-1)?.[1]?.paused===false);
   await discord.evaluate(b=>b.click());
   await page.waitForFunction(()=>localStorage.getItem('island:discord')==='off');
   if (phone) {
@@ -182,6 +190,29 @@ return {state:island.dataset.state,bad,center:d?Math.round(d.x+d.width/2-b.x-b.w
     );
     for (let i = 1; i < m; i++)
       await shot(t + i, '{const p=document.querySelector(".pane");p.scrollTop=p.clientHeight*' + i + '}');
+  }
+  if (!phone) {
+    await ev("MI.open('player')");
+    await page.locator('.key-picker').click();
+    await shot('shortcuts');
+    const visible=await ev(`(()=>{
+      const r=document.querySelector('.key-choices').getBoundingClientRect();
+      const p=document.querySelector('.pane').getBoundingClientRect();
+      return r.height>0 && r.top>=p.top-1 && r.bottom<=p.bottom+1 &&
+        r.left>=p.left && r.right<=p.right;
+    })()`);
+    assert.ok(visible,'All action choices must fit inside the settings pane');
+    const key=page.locator('.hotkeys input');
+    for (const [command,code,binding] of [['look','a','A'],['next','Shift+a','Shift+A'],['prev',null,'Joy0:7']]){
+      await page.locator('.key-option[value="'+command+'"]').click();
+      await key.click();
+      if(code)await page.keyboard.press(code);
+      else await ev("pressButton('Joy0:7')");
+      await page.locator('.hotkeys button').filter({hasText:'Задать'}).click();
+      await page.waitForFunction(([cmd,value])=>JSON.parse(localStorage.getItem('island:desktop')).hotkeys[cmd]===value,[command,binding],{timeout:2500});
+      await page.locator('.key-picker').click();
+    }
+    await shot('assigned');
   }
   await shot('compact', 'setOpen(false)');
   for (const s of [
@@ -209,6 +240,43 @@ return {state:island.dataset.state,bad,center:d?Math.round(d.x+d.width/2-b.x-b.w
         '")',
     );
   }
+  await page.addInitScript(({phone})=>{
+    const hour=3600000;
+    window.testAccount='b'.repeat(64);
+    localStorage.setItem('island:plays:1',JSON.stringify([{title:'Город засыпает',artists:'Север',start:Date.now(),ms:2*hour,hours:{12:2*hour}}]));
+    const devices=[
+      {id:'pc1',kind:'pc',name:'Рабочий компьютер'},
+      {id:'ph1',kind:'phone',name:'Телефон'},
+      {id:'pc2',kind:'pc',name:'Домашний ПК'},
+      {id:'ph2',kind:'phone',name:'Телефон 2'}
+    ].map((d,i)=>({...d,online:i!==3}));
+    const self=phone?'ph1':'pc1',other=phone?'pc1':'ph1';
+    window.fakeReply=(op,body)=>{
+      if(op==='stats')return {version:'v',reports:[{id:other,days:[['*',5*hour,20,2,5*hour,...Array(23).fill(0)]]}]};
+      if(op==='invite')return {token:'c'.repeat(64),code:'12345678',expiresIn:180000};
+      if(op==='status')return {phase:'waiting'};
+      if(op!=='poll')return {};
+      const target=body.target||other;
+      return {devices,self,target,version:'v',stamp:target,online:true,watching:false,
+        state:{track:{source:'ym',id:'1',title:devices.find(d=>d.id===target).name,artists:'Тест',durationMs:120000}}};
+    };
+    window.fetch=async (url,options)=>Response.json(window.fakeReply(url.split('/').pop(),JSON.parse(options.body)));
+  },{phone});
+  await page.reload();
+  await page.waitForTimeout(500);
+  await ev("MI.open('link')");
+  await page.waitForFunction(()=>document.querySelectorAll('.device-switch button').length===4);
+  await shot('group');
+  await page.locator('.device-switch button').filter({hasText:'Домашний ПК'}).click();
+  await page.waitForFunction(()=>document.querySelector('.deck-track b')?.textContent==='Домашний ПК');
+  await page.locator('.add-device').click();
+  await page.waitForFunction(()=>document.querySelector('.pair-code')?.textContent==='1234 5678');
+  await shot('group-invite');
+  await page.locator('.cancel-pair').click();
+  await ev("MI.open('stats')");
+  await page.locator('button').filter({hasText:'За всё время'}).click();
+  await page.waitForFunction(()=>document.querySelector('.big-stat b')?.textContent.startsWith('7 ч'));
+  await shot('group-stats');
   await page.close();
 };
 (async () => {

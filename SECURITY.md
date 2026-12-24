@@ -29,7 +29,9 @@ The installer is **not code-signed**, so Windows SmartScreen may warn about an u
 |---|---|---|
 | Yandex Music token, SoundCloud token, VPN link | `%APPDATA%\Music Island\settings.json` | Always encrypted with Windows (Electron `safeStorage`). If Windows secure storage is unavailable, secrets are not saved at all (never as plain text). Plain-text values written by older versions are encrypted on first start |
 | Spotify session | `%APPDATA%\Music Island\spotify-profile` (WebView2 profile) | Sign-in happens on the real Spotify page; the app only checks that the sign-in cookie exists and never reads or transmits its value |
-| Network | Directly to the services you use (Spotify, Yandex Music, YouTube, SoundCloud) to `api.github.com` for the update check and to `lrclib.net` for the Karaoke lyrics (only title, artist, album and duration of the current track are sent, and only when you open Karaoke) | No telemetry, no servers of our own. Only SoundCloud and YouTube go through VPN/proxy if you enable it |
+| Network | Directly to the services you use (Spotify, Yandex Music, YouTube, SoundCloud) to `api.github.com` for the update check and to `lrclib.net` for the Karaoke lyrics (only title, artist, album and duration of the current track are sent, and only when you open Karaoke) | No telemetry. Connect and Discord are described below. Only SoundCloud and YouTube go through VPN/proxy if you enable it |
+| Music Island Connect | HTTPS to music.ltunblock.online after pairing | SQLite stores credential digests, device IDs, names, group membership and numeric listening summaries when enabled. Members can control players and invite or remove devices. Live player state and commands are transient. Turn off shared statistics or history to remove this device’s stored totals on the next successful sync. |
+| Discord | The local Discord client or the PC selected in Connect, when enabled | The public track metadata, position and play/pause status remain visible while paused. Disable sharing to clear the activity. |
 
 ## Design notes / Устройство
 

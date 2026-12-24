@@ -130,8 +130,23 @@
 #studio[data-page=look] h4 {margin:13px 0 8px}
 .jump-effects {display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;margin:-4px 0 -4px auto;color:var(--ink);font-weight:550;font-size:12.5px}
 .jump-effects svg {order:1;transform:rotate(90deg)}
-.pane .hotkeys {display:grid;grid-template-columns:1fr 140px auto 38px}
+.pane .hotkeys {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto 34px}
+.pane .hotkeys input {width:100%;padding-inline:7px}
+.pane .hotkeys input:focus {box-shadow:inset 0 0 0 1px var(--ink)}
 .hotkeys .pill {padding-inline:7px}
+.hotkeys .key-picker {justify-content:space-between;text-align:left;gap:4px}
+.key-picker::after {content:"";width:6px;height:6px;flex:none;border:solid var(--ink);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 3px 0}
+.key-picker[aria-expanded=true]::after {transform:rotate(225deg);margin-block:4px 0}
+.key-choices:not([hidden]) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  max-height:172px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  padding:5px;border:1px solid var(--line);border-radius:16px;background:#0d0e17;
+}
+.key-option {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px;min-height:37px;text-align:left;border-radius:10px;font-size:13px}
+.key-option span {flex:none}
+.key-option small {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.key-option:hover {background:#ffffff12}
+.key-option[aria-pressed=true] {color:var(--ink);background:#b09aff24}
 .pane .backdrops {flex-wrap:nowrap}
 .pane .backdrops .pill {padding-inline:5px}
 .styles,.viz-list {display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
@@ -331,3 +346,12 @@
 #studio .discord-state:is([data-state=waiting],[data-state=offline],[data-state=upgrade],[data-state=error])::before{background:#ffc588}
 #studio .discord-pair[hidden]{display:none}
 #studio .discord-pair{margin:10px 0 0;color:#ddd9ff;min-height:44px;background:#ffffff0e;border-radius:13px;width:100%;font-weight:550}
+
+/* Device names are chosen by users and may be wider than a compact tile. */
+.pane .device-switch {grid-template-columns:repeat(2,minmax(0,1fr))}
+.pane .device-switch button {grid-template-columns:28px minmax(0,1fr);min-width:0}
+.device-switch button :is(b,small) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane .add-device {width:100%;margin-top:9px;color:var(--ink);border-style:dashed;background:transparent}
+.pane .device-name {display:grid;grid-template-columns:minmax(0,1fr) auto}
+.pane .device-name input {width:100%}
+.pane .unlink-actions .pill,.pane .flex .pill {overflow-wrap:anywhere}

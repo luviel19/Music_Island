@@ -1,6 +1,7 @@
 **
 !server/
 !server/relay.js
+!server/groups.js
 !server/Dockerfile
 !src/
 !src/connect-protocol.js

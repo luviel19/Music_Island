@@ -544,11 +544,6 @@ app.whenReady().then(() => {
 
   setTimeout(() => updater.check(), 8000);
   setInterval(() => updater.check(), 6 * 3600 * 1000);
-
-  const media = { MediaPlayPause: 'toggle', MediaNextTrack: 'next', MediaPreviousTrack: 'prev' };
-  for (const [key, cmd] of Object.entries(media)) {
-    globalShortcut.register(key, () => win.webContents.send('cmd', cmd));
-  }
 });
 
 app.on('will-quit', () => { syncAudioWatch(); tunnel.stop(); });

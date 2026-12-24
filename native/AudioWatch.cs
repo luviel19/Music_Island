@@ -157,7 +157,7 @@ public sealed class AudioWatch : INotifications {
     }
 
     [MTAThread] static int Main(string[] args) {
-        try { if(args.Length==2&&args[0]=="--cert")Extras.Certificate(args[1]);else new AudioWatch().Run(args); return 0; }
+        try { if(args.Length==1&&args[0]=="--buttons")ControllerButtons.Run();else if(args.Length==2&&args[0]=="--cert")Extras.Certificate(args[1]);else new AudioWatch().Run(args); return 0; }
         catch (Exception e) { Console.Error.WriteLine(e.GetType().Name); return 1; }
     }
 }
@@ -269,3 +269,43 @@ static class Extras {
     }
 }
 
+
+// Dedicated mode for WinMM game controls. No keyboard events, axes or device names.
+static class ControllerButtons {
+    [StructLayout(LayoutKind.Sequential)]
+    struct State {
+        public uint Size,Flags,X,Y,Z,R,U,V,Buttons,ButtonCount,Pov,Reserved1,Reserved2;
+    }
+    [DllImport("winmm.dll")] static extern uint joyGetNumDevs();
+    [DllImport("winmm.dll")] static extern uint joyGetPosEx(uint id,ref State state);
+    public static void Run() {
+        var stop=new ManualResetEvent(false);
+        var input=new Thread(()=>{try{Console.ReadLine();}finally{stop.Set();}});
+        input.IsBackground=true;input.Start();
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        var ready=new bool[16];var old=new uint[16];var directions=new int[16];
+        var retry=new long[16];long refresh=0;uint count=0;
+        const uint ReturnButtons=0x80,ReturnPovContinuous=0x200;
+        var state=new State { Size=(uint)Marshal.SizeOf(typeof(State)), Flags=ReturnButtons|ReturnPovContinuous };
+        do {
+            long now=clock.ElapsedMilliseconds;
+            if(now>=refresh){count=Math.Min(16u,joyGetNumDevs());refresh=now+3000;}
+            bool connected=false;
+            for(uint i=0;i<count;i++){
+                if(now<retry[i])continue;
+                state.Pov=0xffff;state.Buttons=0;
+                if(joyGetPosEx(i,ref state)!=0){ready[i]=false;retry[i]=now+1500;continue;}
+                connected=true;
+                int dir=state.Pov>=36000?-1:(int)((state.Pov+2250)/4500)%8;
+                if(ready[i]){
+                    uint pressed=state.Buttons&~old[i];
+                    for(int bit=0;pressed!=0;bit++,pressed>>=1)
+                        if((pressed&1)!=0)Console.WriteLine("Joy"+i+":"+(bit+1));
+                    if(dir>=0&&dir!=directions[i])Console.WriteLine("Joy"+i+":POV"+dir);
+                }
+                ready[i]=true;old[i]=state.Buttons;directions[i]=dir;
+            }
+            if(stop.WaitOne(connected?16:500))break;
+        } while(true);
+    }
+}

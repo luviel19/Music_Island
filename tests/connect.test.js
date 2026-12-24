@@ -6,12 +6,32 @@ const {once}=require('node:events');
 const {createRelay,sqlite}=require('../server/relay');
 global.IslandProtocol=require('../src/connect-protocol');
 const createClient=require('../src/connect-client');
-async function server(t,ttl){
-  let pair=null;
-  const store=Number(process.versions.node.split('.')[0])>=24?sqlite(':memory:'):{
-    add:p=>{pair={pc:p.pc,phone:p.phone}},remove:()=>{pair=null},
-    find:id=>[pair?.pc,pair?.phone].includes(id)?pair:null
+// The Windows CI runtime has no node:sqlite. Node 24 runs the same tests
+// against the real, migrated database.
+function fakeStore(){
+  const {randomUUID}=require('node:crypto'),devices=new Map();
+  const list=groupId=>[...devices.values()].filter(d=>d.groupId===groupId);
+  return {
+    find:hash=>devices.get(hash),list:team=>list(team).map(({id,kind,name})=>({id,kind,name})),
+    add:p=>{
+      const groupId=p.owner?.groupId||randomUUID();
+      const add=(hash,kind)=>devices.set(hash,{id:randomUUID(),groupId,kind,name:kind+devices.size});
+      if(!p.owner)add(p.host,p.kind);
+      add(p.guest,p.guestKind);
+      return groupId;
+    },
+    save:(d,days)=>{d.days=days;return true},
+    others:d=>list(d.groupId).filter(m=>d!==m&&m.days).map(({id,days})=>({id,days})),
+    rename:(d,name)=>{d.name=name},
+    remove:(d,id)=>{
+      const all=list(d.groupId);
+      for(const [key,device] of devices)if(device.groupId===d.groupId&&(device.id===id||all.length<=2))devices.delete(key);
+      return list(d.groupId);
+    }
   };
+}
+async function server(t,ttl){
+  const store=Number(process.versions.node.split('.')[0])>=24?sqlite(':memory:'):fakeStore();
   const relay=createRelay({store,ttl,hold:160});
   relay.listen(0,'127.0.0.1');
   await once(relay,'listening');
@@ -242,3 +262,127 @@ test('two paired clients automatically recover both directions through the v1 re
   assert.deepEqual(received,[[true,'next'],[false,'prev']]);
 });
 
+
+const library=require('../src/library');
+const hour=3600000;
+const plays=n=>n?[{ms:n*hour,start:Date.now(),hours:{12:n*hour},title:'Личное',artists:'Автор',skipped:true}]:[];
+
+test('Two PCs and two phones keep independent controls, approvals and additive listening totals',async t=>{
+  const fetcher=await server(t),clients=[],calls=[];
+  function make(phone,hours,name){
+    const session={token:'',reports:[],hours};
+    const client=createClient({
+      phone,watch:()=>true,render(){},fetcher,
+      raw:async(channel,op,data)=>{
+        if(channel!=='studio:account')return;
+        if(op==='read')return session.token;
+        if(op==='save'){session.token=data;return true}
+        if(op==='clear')session.token='';
+      },
+      execute:async({action})=>{calls.push([name,action])},
+      snapshot:()=>({track:{source:'ym',id:name,title:name},style:{}}),
+      statistics:()=>library.totals(plays(session.hours)),
+      received:r=>session.reports=r
+    });
+    clients.push(client);
+    return Object.assign(client,{session,summary:()=>library.combined(plays(session.hours),session.reports)});
+  }
+  const pc=make(false,2,'PC1'),phone=make(true,5,'PHONE1'),pc2=make(false,0,'PC2'),phone2=make(true,0,'PHONE2');
+  await Promise.all(clients.map(c=>c.init()));
+  const timer=setInterval(()=>clients.forEach(c=>c.step()),25);
+  t.after(()=>clearInterval(timer));
+  await pc.invite();await phone.invite(pc.ui.code);
+  await until(()=>pc.ui.proof);
+  await pc.approve();
+  await until(()=>pc.summary().time===7*hour&&phone.summary().time===7*hour);
+  const old=pc.session.token;
+  await pc.add();await pc.cancelAdd();
+  assert.equal(pc.session.token,old);
+  assert.equal(pc.ui.phase,'paired');
+  async function add(host,guest,n){
+    await host.add();
+    await guest.invite(host.ui.extra.code);
+    await until(()=>host.ui.extra?.proof);
+    assert.equal(host.ui.extra.proof,guest.ui.proof);
+    assert.equal(guest.session.token,'');
+    assert.equal(host.ui.devices.length,n-1);
+    await host.approveAdd();
+    await until(()=>guest.ui.devices.length===n&&pc.ui.devices.length===n);
+  }
+  await add(pc,pc2,3);
+  await add(phone,phone2,4);
+  await until(()=>clients.every(c=>c.ui.devices.length===4&&c.ui.devices.every(d=>d.online)));
+  assert.equal(pc.session.token,old);
+  assert.equal(new Set(clients.map(c=>c.session.token)).size,4);
+  assert.deepEqual(pc.ui.devices.map(d=>d.kind),['pc','phone','pc','phone']);
+  assert.ok(pc.ui.devices.every(d=>!('hash' in d)&&!('token' in d)&&!('groupId' in d)));
+  await phone2.rename('Карман');
+  await until(()=>pc.ui.devices.some(d=>d.name==='Карман'));
+  pc.select(pc2.ui.self);phone.select(phone2.ui.self);
+  await until(()=>pc.ui.peer?.track?.id==='PC2'&&phone.ui.peer?.track?.id==='PHONE2');
+  await pc.run('next');await phone.run('like');
+  phone2.select(pc2.ui.self);
+  await until(()=>phone2.ui.peer?.track?.id==='PC2');
+  await phone2.run('prev');
+  assert.deepEqual(calls,[['PC2','next'],['PHONE2','like'],['PC2','prev']]);
+  clients.forEach(c=>{c.retry();c.refreshStats()});
+  await until(()=>clients.every(c=>c.summary().time===7*hour&&c.session.reports.length===3));
+  assert.equal(pc.summary().hours[12],7*hour);
+  assert.equal(pc.summary().count,2);
+  assert.equal(pc.summary().skips,2);
+  phone.session.hours=0;phone.refreshStats();
+  await until(()=>clients.every(c=>c.summary().time===2*hour));
+  const removed=pc2.ui.self;
+  await pc.removeDevice(removed);
+  await until(()=>pc2.ui.phase==='idle'&&phone2.ui.devices.length===3);
+  assert.equal(pc2.session.token,'');
+  await assert.rejects(pc.run('toggle',undefined,removed),/не в сети/);
+  assert.equal(calls.length,3);
+  assert.equal(pc.ui.phase,'paired');
+  assert.equal(pc.session.token,old);
+});
+
+test('Daily reports contain only numeric counters, preserve old hours and respect calendar filters',()=>{
+  const now=new Date(2026,1,1,12),rows=Array.from({length:42},(_,i)=>({
+    start:new Date(2026,1,1-i,12).getTime(),hours:{12:hour},ms:hour,title:'Private',artists:'Secret'
+  }));
+  const days=IslandProtocol.totals(library.totals(rows,+now));
+  assert.equal(days.length,32);
+  assert.doesNotMatch(JSON.stringify(days),/Private|Secret/);
+  const others=[{id:'p',days}];
+  assert.equal(library.combined([],others).time,42*hour);
+  assert.equal(library.combined([],others,+new Date(2026,0,26)).time,7*hour);
+  assert.throws(()=>IslandProtocol.totals([...days.slice(0,1),days[0]]));
+  assert.throws(()=>IslandProtocol.totals([['*',1,1,0,...Array(24).fill(0)]]));
+  assert.throws(()=>IslandProtocol.totals([['*',-1,1,0,...Array(24).fill(0)]]));
+});
+
+test('Upgrade migrates existing credentials once and preserves per-device totals through restart',
+  {skip:Number(process.versions.node.split('.')[0])<24},t=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'music-test-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'relay.sqlite');
+  const db=new (require('node:sqlite').DatabaseSync)(file);
+  db.exec("CREATE TABLE pairs(pc TEXT PRIMARY KEY,phone TEXT UNIQUE NOT NULL); INSERT INTO pairs VALUES('abc','def'),('ghi','jkl')");
+  db.close();
+  let store=sqlite(file);
+  const a=store.find('abc'),b=store.find('def');
+  assert.equal(a.groupId,b.groupId);
+  assert.notEqual(a.groupId,store.find('jkl').groupId);
+  assert.throws(()=>store.remove(a,store.find('ghi').id));
+  const days=library.totals(plays(5));
+  assert.ok(store.save(b,days));
+  assert.ok(!store.save(b,days));
+  store.close();store=sqlite(file);
+  assert.equal(store.list(a.groupId).length,2);
+  assert.equal(store.find('abc').id,a.id);
+  assert.deepEqual(store.others(a),[{id:b.id,days}]);
+  assert.deepEqual(store.others(b),[]);
+  assert.deepEqual(store.others(store.find('ghi')),[]);
+  store.remove(a,b.id);store.close();
+  store=sqlite(file);
+  assert.equal(store.find('abc'),undefined);
+  assert.equal(store.find('def'),undefined);
+  store.close();
+});

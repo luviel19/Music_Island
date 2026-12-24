@@ -74,6 +74,40 @@ const MusicLibrary = (() => {
     const rank=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,5);
     return {time,skips,hours,artists:rank(artists),songs:rank(songs)};
   }
-  return {day,track,queue,create,stats,sources};
+  // The relay only receives numeric buckets. Never include remote reports
+  // when building a device's snapshot, even after reconnecting.
+  function totals(rows,now=Date.now()){
+    const boundary=new Date(now);
+    boundary.setDate(boundary.getDate()-30);
+    const oldest=day(boundary),today=day(now),days=new Map();
+    for(const row of rows){
+      if(row.ms<1000)continue;
+      const date=day(row.start);
+      const key=date<oldest?'*':date>today?today:date;
+      if(!days.has(key))days.set(key,[key,0,0,0,...Array(24).fill(0)]);
+      const bucket=days.get(key);
+      bucket[1]+=row.ms;bucket[2]++;if(row.skipped)bucket[3]++;
+      for(const [h,ms] of Object.entries(row.hours))bucket[4+Number(h)]+=ms;
+    }
+    return [...days.values()];
+  }
+  function combined(rows,others,since){
+    const summary=stats(rows);
+    summary.count=rows.length;
+    summary.devices=[];
+    const cutoff=since?day(since):'';
+    for(const {id,days} of others){
+      let time=0;
+      for(const [key,ms,plays,skips,...hours] of days){
+        if(cutoff&&(key==='*'||key<cutoff))continue;
+        time+=ms;summary.count+=plays;summary.skips+=skips;
+        for(let i=0;i<24;i++)summary.hours[i]+=hours[i];
+      }
+      summary.devices.push({id,time});
+      summary.time+=time;
+    }
+    return summary;
+  }
+  return {day,track,queue,create,stats,sources,totals,combined};
 })();
 if(typeof module!=='undefined')module.exports=MusicLibrary;

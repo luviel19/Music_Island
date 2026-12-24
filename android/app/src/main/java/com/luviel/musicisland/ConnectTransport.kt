@@ -22,12 +22,12 @@ internal class ConnectTransport {
 
     private val pool = Executors.newFixedThreadPool(4)
     private val active = ConcurrentHashMap<Int, Call>()
-    private val operations = setOf("join", "status", "poll", "run", "reply", "state", "revoke")
+    private val operations = setOf("create", "approve", "invite", "rename", "stats", "join", "status", "poll", "run", "reply", "state", "revoke")
     private val tokenPattern = Regex("[0-9a-f]{64}")
 
     fun send(id: Int, op: String, token: String, body: String, done: (Result) -> Unit) {
         if (op !in operations || id < 1 || body.length > 92160 ||
-            (if (op == "join") token.isNotEmpty() else !tokenPattern.matches(token))) {
+            (if (op == "join" || op == "create") token.isNotEmpty() else !tokenPattern.matches(token))) {
             done(Result(failure = "invalid"))
             return
         }

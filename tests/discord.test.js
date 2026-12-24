@@ -52,7 +52,7 @@ function mock() {
   return {rpc,sockets,messages,statuses,advance,ready,last};
 }
 
-test('Presence is opt-in. The public application ID is lossless, and activity clears on pause and disable',()=>{
+test('Presence is opt-in. The public application ID is lossless, and activity clears on stop and disable',()=>{
   const {rpc,ready,messages,sockets,last,advance}=mock();
   assert.equal(rpc.update(song),'off');
   assert.equal(sockets.length,0);
@@ -61,10 +61,10 @@ test('Presence is opt-in. The public application ID is lossless, and activity cl
   assert.deepEqual(messages[0],[0,{v:1,client_id:'1585242571557568556'}]);
   assert.equal(last().cmd,'SET_ACTIVITY');
   assert.deepEqual(last().args.activity,{
-    type:2,details:song.title,state:song.artists,
+    type:2,details:song.title,state:'Играет · '+song.artists,
     timestamps:{start:now/1000-20,end:now/1000+200},
     assets:{large_image:song.cover,large_text:song.title},
-    buttons:[{label:'Открыть трек',url:'https://music.yandex.ru/track/204'}]
+    buttons:[{label:'Открыть трек',url:'https://music.yandex.ru/track/204'},{label:'Скачать Music Island',url:Discord.download}]
   });
   s.emit('data',packet({cmd:'SET_ACTIVITY',nonce:last().nonce}));
   assert.equal(rpc.status(),'pc');
@@ -138,7 +138,7 @@ test('Only public track data can cross Connect or become Discord links',()=>{
     secret:'xxx',cover:'https://avatars.yandex.net@host.invalid/token',durationMs:-5,token:'private'}}).data;
   assert.equal(data.url,'');assert.equal(data.cover,'');
   assert.equal(data.id,'');assert.ok(!('secret' in data));assert.ok(!('token' in data));
-  assert.deepEqual(Discord.activity(data,now),{type:2,details:song.title,state:song.artists});
+  assert.deepEqual(Discord.activity(data,now),{type:2,details:song.title,state:'Играет · '+song.artists,buttons:[{label:'Скачать Music Island',url:Discord.download}]});
   for(const image of ['data:image/jpeg;base64,abc','file:///picture.jpg','https://i.scdn.co/image/key?secret=abc']){
     assert.equal(protocol.presence({...song,cover:image}).cover,'');
   }
@@ -157,4 +157,59 @@ test('Only real changes and a heartbeat repeat presence updates',()=>{
   assert.ok(next({...song,currentMs:120000},now+10100));
   assert.deepEqual(next(null,now+11000),{track:null,start:0});
   assert.equal(next(null,now+41000),null);
+});
+
+test('Pause freezes position, keeps artwork and links, and resume restarts time',()=>{
+  const playing=Discord.playback();
+  assert.equal(playing(song,false),null);
+  const {rpc,ready,last,advance}=mock();
+  rpc.set(true);ready();rpc.update(playing(song,true));
+  const paused=playing({...song,currentMs:219500},false);
+  rpc.update(paused);
+  const activity=last().args.activity;
+  assert.equal(activity.state,'На паузе 3:39 · Океан');
+  assert.equal(activity.timestamps,undefined);
+  assert.equal(activity.assets.large_image,song.cover);
+  assert.equal(activity.buttons[1].url,'https://github.com/luviel19/Music_Island/releases/latest');
+  advance(10000);rpc.update(paused);assert.equal(last().args.activity.state,activity.state);
+  rpc.update({...song,title:'Телефон'},true);
+  assert.equal(last().args.activity.details,'Телефон');
+  rpc.update(playing(song,true));
+  assert.equal(last().args.activity.timestamps.start,now/1000-10);
+  assert.equal(playing({...song,id:'99'},false),null);
+  assert.equal(playing(null,false),null);
+  assert.equal(protocol.presence({...song,paused:'true'}).paused,false);
+});
+
+test('A paused heartbeat does not restart the clock or repeat RPC writes',()=>{
+  const {rpc,ready,messages,advance,last}=mock();
+  const paused={...song,paused:true};
+  rpc.set(true);ready();rpc.update(paused);
+  const count=messages.length;
+  advance(11000);rpc.update(paused);
+  assert.equal(messages.length,count);
+  assert.equal(last().args.activity.timestamps,undefined);
+  const tick=Discord.timeline();
+  tick(song,now);
+  assert.ok(tick(paused,now+50));
+  assert.equal(tick(paused,now+5000),null);
+  assert.ok(tick(song,now+6000));
+});
+
+test('A second phone cannot clear or rewind the first phone’s activity',()=>{
+  const {rpc,ready,last}=mock();
+  const first='1'.repeat(36),second='2'.repeat(36);
+  rpc.set(true);ready();
+  rpc.update(song,true,first);
+  rpc.update({...song,title:'Second',paused:true},true,second);
+  assert.equal(last().args.activity.details,song.title);
+  rpc.update(null,true,second);
+  assert.equal(last().args.activity.details,song.title);
+  rpc.update({...song,title:'Second'},true,second);
+  rpc.update({...song,paused:true},true,first);
+  assert.equal(last().args.activity.details,'Second');
+  rpc.update(null,true,second);
+  assert.equal(last().args.activity.state,'На паузе 0:20 · Океан');
+  rpc.set(false);
+  assert.equal(last().args.activity,null);
 });
