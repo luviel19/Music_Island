@@ -9,11 +9,11 @@ Control your PC from your phone, sing along with synced lyrics and see how much 
 
 <!-- downloads:start -->
 
-**Download Music Island 0.3.7** · [Release notes and SHA-256](https://github.com/luviel19/Music_Island/releases/tag/v0.3.7)
+**Download Music Island 0.3.8** · [Release notes and SHA-256](https://github.com/luviel19/Music_Island/releases/tag/v0.3.8)
 
-<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.7/Music-Island-Setup-0.3.7.exe"><img src="assets/windows.svg" width="216" alt="Download · Windows 10/11 x64 (EXE)"></a>
+<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.8/Music-Island-Setup-0.3.8.exe"><img src="assets/windows.svg" width="216" alt="Download · Windows 10/11 x64 (EXE)"></a>
 &nbsp;
-<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.7/Music-Island-Android-0.3.7.apk"><img src="assets/android.svg" width="216" alt="Download · Android 8.0+ (APK)"></a>
+<a href="https://github.com/luviel19/Music_Island/releases/download/v0.3.8/Music-Island-Android-0.3.8.apk"><img src="assets/android.svg" width="216" alt="Download · Android 8.0+ (APK)"></a>
 
 <!-- downloads:end -->
 
