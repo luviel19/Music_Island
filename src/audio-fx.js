@@ -80,7 +80,7 @@
       limiter.attack.value = 0.003; limiter.release.value = 0.12;
       pre.connect(filters[0]);
       filters.forEach((b, i) => b.connect(filters[i + 1] || limiter));
-      limiter.connect(ctx.destination);
+      if (!window.Android || state.on) limiter.connect(ctx.destination);
       // Параллельная ветка без выхода на динамики не меняет звучание и громкость.
       analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
@@ -88,11 +88,38 @@
       analyser.maxDecibels = -12;
       analyser.smoothingTimeConstant = .68;
       bins = new Uint8Array(analyser.frequencyBinCount);
-      limiter.connect(analyser);
-      // браузер может приостановить контекст: будим его при каждом запуске звука
-      const wake = () => { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); };
-      document.addEventListener('pointerdown', wake);
-      api._wake = wake;
+      if (!window.Android || state.on) limiter.connect(analyser);
+      if (window.Android) {
+        // The two Yandex Music elements may overlap during crossfade. A pause
+        // on the outgoing element must not suspend the incoming one.
+        let idleTimer, retryTimer;
+        const active = () => {
+          for (const el of sources.keys()) if (!el.paused && !el.ended && !el.error) return true;
+          return false;
+        };
+        function reconcile() {
+          clearTimeout(retryTimer);
+          if (!active()) {
+            if (!idleTimer && ctx.state === 'running') idleTimer = setTimeout(() => {
+              idleTimer = null;
+              if (!active() && ctx.state === 'running') ctx.suspend().catch(() => {});
+            }, 1200);
+            return;
+          }
+          clearTimeout(idleTimer);
+          idleTimer = null;
+          if (ctx.state !== 'running' && ctx.state !== 'closed') {
+            ctx.resume().catch(() => {});
+            retryTimer = setTimeout(reconcile, 1500);
+          }
+        }
+        ctx.addEventListener('statechange', reconcile);
+        api._wake = reconcile;
+        reconcile();
+      } else {
+        api._wake = () => { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); };
+      }
+      document.addEventListener('pointerdown', api._wake);
     }
 
     function route(src) {
@@ -116,13 +143,22 @@
       sources.set(el, src);
       route(src);
       applyGains();
-      el.addEventListener('play', () => api._wake());
+      el.addEventListener('play', api._wake);
+      if (window.Android) {
+        for (const type of ['playing','pause','ended','error','emptied']) el.addEventListener(type, api._wake);
+      }
     };
     api.set = (s) => {
       const wasOn = state.on;
       state = normState(s);
       applyGains();
-      if (ctx && wasOn !== state.on) sources.forEach(route);
+      if (ctx && wasOn !== state.on) {
+        if (window.Android) {
+          if (state.on) { limiter.connect(ctx.destination); limiter.connect(analyser); }
+          else limiter.disconnect();
+        }
+        sources.forEach(route);
+      }
     };
     api.get = () => state;
     api.spectrum = (levels) => {

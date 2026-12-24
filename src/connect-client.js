@@ -430,6 +430,7 @@ function createIslandLink({phone,raw,execute,snapshot,watch,render,notify,fetche
   }
   return {ui,roomApi,init,step,run,approve,invite,forget,scan,add,rename,approveAdd,cancelAdd,removeDevice,select,refreshStats,activeLan:()=>activeLan,
     observing:()=>watching,fast:()=>!!token||activeLan||watch(),
+    waiting:()=>polling&&!observing&&!watching&&!ui.extra,
     mode(value){if(ui.phase==='idle'){ui.error='';ui.mode=value;nextStatus=0;render()}},
     async local(ip){lanStatus(await raw('studio:connect','start',ip));render()},
     async refresh(){stop();await init()},

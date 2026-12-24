@@ -7,6 +7,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -159,7 +160,15 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url) ?: audioProxy(request)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.host != DOMAIN // чужие адреса не открываем
-            override fun onPageFinished(view: WebView, url: String?) { Dbg.log("pageFinished $url"); applyZoom(true);drawing=null;updateDrawing() }
+            override fun onPageFinished(view: WebView, url: String?) {
+                Dbg.log("pageFinished $url")
+                if (!attached || url?.startsWith("$ORIGIN/app/") != true) return
+                applyZoom(true)
+                drawing = null
+                sentSaving = null
+                updateEnergy()
+                updateDrawing()
+            }
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 Dbg.log("renderer gone crash=${detail.didCrash()}")
                 return true
@@ -186,10 +195,12 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         probe.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val loc = IntArray(2); v.getLocationOnScreen(loc)
             val fs = loc[1] <= 0
-            if (fs != fullscreen) { fullscreen = fs; Dbg.log("fullscreen=$fs probeY=${loc[1]}") }
-            applyVisibility()
+            if (fs != fullscreen) {
+                fullscreen = fs
+                Dbg.log("fullscreen=$fs probeY=${loc[1]}")
+                applyVisibility()
+            }
         }
-        applyPrefs()
     }
 
     private fun isLandscape(): Boolean {
@@ -259,13 +270,37 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         val scale = zoom() * density
         web.evaluateJavascript("window.__safeArea&&__safeArea(${top / scale},${bottom / scale})", null)
     }
-    private var drawing:Boolean?=null
-    private fun updateDrawing(){
-        val awake=(ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
-        val visible=attached && !hiddenNow && !blocked && awake
-        if(visible==drawing)return
-        drawing=visible
-        if(attached)command(if(visible)"drawing:on" else "drawing:off")
+    private val power = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private var sentSaving: Boolean? = null
+    private var warm = false
+    private var stopThermal: (() -> Unit)? = null
+
+    private fun updateEnergy() {
+        val saving = warm || power.isPowerSaveMode
+        if (!attached || sentSaving == saving) return
+        sentSaving = saving
+        command(if (saving) "energy:save" else "energy:normal")
+    }
+
+    // Keep references to API 29 types inside this guarded method. No polling.
+    @android.annotation.TargetApi(29)
+    private fun watchThermal(): () -> Unit {
+        val listener = PowerManager.OnThermalStatusChangedListener { status ->
+            if (attached) {
+                warm = status >= PowerManager.THERMAL_STATUS_LIGHT
+                updateEnergy()
+            }
+        }
+        power.addThermalStatusListener(listener)
+        return { power.removeThermalStatusListener(listener) }
+    }
+
+    private var drawing: Boolean? = null
+    private fun updateDrawing(awake: Boolean = power.isInteractive) {
+        val visible = attached && !hiddenNow && !blocked && awake
+        if (visible == drawing) return
+        drawing = visible
+        if (attached) command(if (visible) "drawing:on" else "drawing:off")
         syncRing()
     }
     // A mobile data/Wi-Fi handoff can leave the old HTTPS request hanging.
@@ -276,7 +311,13 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         }
     }
     private val screenReceiver=object:android.content.BroadcastReceiver(){
-        override fun onReceive(context:Context,intent:android.content.Intent){updateDrawing()}
+        override fun onReceive(context: Context, intent: android.content.Intent) {
+            when (intent.action) {
+                android.content.Intent.ACTION_SCREEN_OFF -> updateDrawing(false)
+                android.content.Intent.ACTION_SCREEN_ON -> { updateEnergy(); updateDrawing(true) }
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> updateEnergy()
+            }
+        }
     }
     private fun applyVisibility() {
         handler.post {
@@ -319,7 +360,10 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
                 if (fullPlayer) resize()
             }
             "mi:hideForShot" -> screenshotPreview()
-            "mi:ring" -> {ringOn=args.optBoolean(0);syncRing()}
+            "mi:ring" -> if (ringOn != args.optBoolean(0)) {
+                ringOn = args.optBoolean(0)
+                syncRing()
+            }
             "mi:beat" -> if(ringOn) {
                 val rgb=args.optString(0).split(',').mapNotNull{it.trim().toIntOrNull()?.coerceIn(0,255)}
                 if(rgb.size==3)ringColor=Color.rgb(rgb[0],rgb[1],rgb[2])
@@ -419,9 +463,9 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
                         synchronized(lock) { total = len.toInt(); lock.notifyAll() }
                     } else if (code != 206) throw java.io.IOException("no range")
                     c.inputStream.use { i ->
-                        while (!cancelled) {
+                        while (!cancelled && filled < total) {
                             val n = i.read(data, filled, minOf(32768, total - filled))
-                            if (n < 0) break
+                            if (n <= 0) break
                             synchronized(lock) { filled += n; lock.notifyAll() }
                             errors = 0
                             if (filled >= total) break
@@ -652,9 +696,13 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             wm.addView(touch, tlp)
             try { wm.addView(probe, plp) } catch (_: Exception) {}
             attached = true
-            val filter=android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply{addAction(android.content.Intent.ACTION_SCREEN_ON)}
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply {
+                addAction(android.content.Intent.ACTION_SCREEN_ON)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            }
             if(Build.VERSION.SDK_INT>=33)ctx.registerReceiver(screenReceiver,filter,Context.RECEIVER_NOT_EXPORTED)
             else ctx.registerReceiver(screenReceiver,filter)
+            if (Build.VERSION.SDK_INT >= 29) stopThermal = runCatching { watchThermal() }.getOrNull()
             runCatching { networks.registerDefaultNetworkCallback(networkCallback) }
             web.loadUrl("$ORIGIN/app/index.html")
         } catch (_: Exception) { /* нет разрешения на оверлей */ }
@@ -666,6 +714,10 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
     fun hide() {
         if (!attached) return
         DiscordBridge.stop()
+        runCatching { stopThermal?.invoke() }
+        stopThermal = null
+        warm = false
+        sentSaving = null
         runCatching { networks.unregisterNetworkCallback(networkCallback) }
         runCatching{ctx.unregisterReceiver(screenReceiver)}
         handler.removeCallbacks(restorePreview)
@@ -686,6 +738,9 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
         bridge.close()
         web.destroy()
     }
+
+    // show() needs the screen receiver and network callback to be initialized.
+    init { applyPrefs() }
 
     companion object {
         const val DOMAIN = "appassets.androidplatform.net"

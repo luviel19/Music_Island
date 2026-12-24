@@ -15,8 +15,16 @@ window.MI = (() => {
     if(changed&&tab==='stats')render(true);
   }
   const statistics=()=>pref.history&&pref.syncStats?MusicLibrary.totals(library.all()):null;
-  const record=()=>{if(pref.history)library.update(S.source,T.track,T.playing,posNow())};
-  setInterval(record,1000); window.addEventListener('pagehide',()=>{record();library.save()});
+  let recordTimer;
+  function record(){
+    if(pref.history)library.update(S.source,T.track,T.playing,posNow());
+    if(pref.history&&T.playing&&T.track){
+      if(!recordTimer)recordTimer=setInterval(record,1000);
+    }else{
+      clearInterval(recordTimer);recordTimer=null;
+    }
+  }
+  window.addEventListener('pagehide',()=>{record();library.save()});
   const skip=()=>library.skip();
   let tab='look', period=7, filter='', query='', timer=0, fade=1, duck=1, game=false, mirror=false, preview=null;
   let suppress=0,volumeTimer,master=false,vizTime=0,reportTime=0;
@@ -31,6 +39,17 @@ window.MI = (() => {
     node.textContent=String(msg).slice(0,160);node.hidden=false;clearTimeout(msgTimer);
     msgTimer=setTimeout(()=>node.hidden=true,3200);
   }
+  // Keep the manual choice local to this phone. System power/temperature
+  // changes never overwrite it or get copied to a paired player.
+  let systemSaving=false;
+  function applyPower(){
+    if(!phone)return;
+    const saving=systemSaving||!!pref.savePower;
+    window.miSaver=saving;
+    document.documentElement.classList.toggle('energy-saving',saving);
+    bridge.send('mi:ring',!!pref.ring&&!saving);
+    syncVisuals();
+  }
   function apply(save=true) {
     if(!Object.hasOwn(SoundArt.themes,pref.theme))pref.theme='cover';
     if(!Object.hasOwn(SoundArt.modes,pref.viz))pref.viz='bars';
@@ -39,7 +58,7 @@ window.MI = (() => {
     island.classList.toggle('gaming',game);
     if(save)localStorage.setItem('island:style',JSON.stringify(pref));
     if(!S.open)syncBox();
-    if(phone) bridge.send('mi:ring',!!pref.ring);
+    applyPower();
   }
   function setPrefs(p) {
     if (p?.theme in SoundArt.themes)pref.theme=p.theme;
@@ -188,6 +207,7 @@ window.MI = (() => {
     if(tab==='room')window.ListeningUI?.mount(body);
     window.ListeningUI?.badge();
     body.scrollTop=top;
+    syncVisuals();
   }
   function look(body) {
     preview=SettingsArt.preview(body,pref,$el);
@@ -253,7 +273,10 @@ window.MI = (() => {
     }
   }
   function fmtTime(ms){const secs=Math.floor(ms/1000);return secs<60?secs+' с':(secs>=3600?Math.floor(secs/3600)+' ч ':'')+Math.floor(secs/60%60)+' мин'}
+  let sleepInterval;
   function setTimer(mins) {
+    clearInterval(sleepInterval);
+    if(mins)sleepInterval=setInterval(clock,300);
     timer=mins?Date.now()+mins*60000:0;fade=1;applyGain();render(true);
   }
   function applyGain(){
@@ -266,13 +289,12 @@ window.MI = (() => {
     const left=timer-Date.now(),readout=$('#remaining');
     if(readout)readout.textContent='Осталось '+fmt(Math.ceil(Math.max(0,left)/1000));
     if(left<=0) {
-      timer=0;
+      timer=0;clearInterval(sleepInterval);
       if (T.playing||P?.pendingPlayback?.())guard(()=>P.pause())();
       fade=1;setTimeout(applyGain,300);
       if(tab==='player')render(true);
     }else if(left<=20000){fade=left/20000;applyGain()}
   }
-  setInterval(clock,300);
   const actions={toggle:'Пауза',next:'Дальше',prev:'Назад',like:'Лайк',queue:'Очередь',mini:'Мини-караоке',full:'Большой плеер',stats:'Итоги',volumeUp:'Громче',volumeDown:'Тише',sleep:'Таймер 30 мин',history:'История',look:'Оформление'};
   function options(body) {
     if(showDiscordFirst)window.LinkUI?.discordControls(body);
@@ -291,6 +313,8 @@ window.MI = (() => {
     section(body,'Воспроизведение');
     setting(body,'Следующий трек за 8 секунд','previewNext');
     if(phone){
+      toggle(body,'Экономия заряда',!!pref.savePower,on=>{pref.savePower=on;apply()});
+      body.append($el('p','muted','Снижает частоту анимаций и отключает световые эффекты. При нагреве или системном энергосбережении включается автоматически.'));
       toggle(body,'Вибрация при управлении',pref.haptic,on=>{pref.haptic=on;apply();vibrate()});
       body.append(actionButton('Узнать песню рядом',()=>bridge.send('mi:recognize'),'mic'));
       body.append(actionButton('Скрыть остров на 10 с для снимка',()=>bridge.send('mi:hideForShot'),'moon'));
@@ -312,7 +336,7 @@ window.MI = (() => {
     }
     if(!showDiscordFirst)window.LinkUI?.discordControls(body);
     section(body,'Данные на этом устройстве');
-    toggle(body,'История и статистика',pref.history,on=>{pref.history=on;apply();library.update(S.source,null,false,0);window.LinkUI?.refreshStats()});
+    toggle(body,'История и статистика',pref.history,on=>{pref.history=on;apply();library.update(S.source,null,false,0);record();window.LinkUI?.refreshStats()});
     toggle(body,'Общие итоги в Connect',pref.syncStats,on=>{
       pref.syncStats=on;apply();window.LinkUI?.refreshStats();
     });
@@ -600,6 +624,7 @@ window.MI = (() => {
   }
   function command(name,arg){
     if(name==='join'||name==='lan'){window.LinkUI?.pairEvent(name);return true}
+    if(name==='energy'&&phone){systemSaving=arg==='save';applyPower();return true}
     if(name==='network'){window.LinkUI?.resume(true);return true}
     if(name==='drawing'){window.miIdle=arg==='off';syncVisuals();document.documentElement.classList.toggle('sleeping',window.miIdle);if(!window.miIdle)window.LinkUI?.resume();return true}
     if(name==='studio'){open(arg);return true}
@@ -625,12 +650,12 @@ window.MI = (() => {
   onVisualFrame(now=>{
     if(!P)return;
     const st=island.dataset.state;
-    const ring=phone&&pref.ring&&!screen;
-    const effects=pref.theme==='particles'&&st!=='studio'&&motion;
+    const ring=phone&&pref.ring&&!screen&&!window.miSaver;
+    const effects=pref.theme==='particles'&&st!=='studio'&&motion&&!window.miSaver;
     const show=!!preview||st==='stage'||mirror||effects||ring;
-    if(!show || (!T.playing&&!(stageRemote&&LinkUI.peer()?.playing)&&now-vizTime<300))return;
+    if(!show || (!phone&&!T.playing&&!(stageRemote&&LinkUI.peer()?.playing)&&now-vizTime<300))return;
     vizTime=now;
-    const report=!phone||now-reportTime>=94;
+    const report=!phone||!T.playing||now-reportTime>=94;
     if(preview||(st==='stage'&&!singing&&!stageRemote)||effects||((ring||mirror)&&report))sample();
     if(preview)preview.sync(motion?now:0,bands);
     if(st==='stage')drawStage(false);

@@ -163,6 +163,7 @@ window.LinkUI=(()=>{
      localStorage.setItem('island:discord',value?'on':'off');
      badge(value?'sending':'off');
      refreshDiscord();
+     wakeLink();
    }catch(e){dcEnabled=old;badge('error');throw e}
  }
  function scrollDiscord(){
@@ -325,7 +326,11 @@ window.LinkUI=(()=>{
  const shown=()=>panel?.isConnected&&island.dataset.state==='studio'&&MI.tab==='link';
  const watching=()=>!!(shown()||MI.remoteStage())&&!window.miIdle&&!document.hidden;
  const relay=phone?(...args)=>host.raw('studio:relay',...args):null;
- const link=createIslandLink({phone,raw:host.raw,execute,snapshot,watch:watching,render:draw,notify:MI.notice,relay,
+ const link=createIslandLink({phone,raw:host.raw,execute,snapshot,watch:watching,render(){
+     draw();
+     if(phone&&MI.remoteStage())syncVisuals();
+     wakeLink();
+   },notify:MI.notice,relay,
    statistics:MI.statistics,received:MI.receiveStats,preferences:localStorage});
  const ui=link.ui;
  const position=s=>s?Math.min(s.track?.durationMs||86400000,(s.currentMs||0)+(s.playing&&s.at?Math.min(4500,Date.now()-s.at):0)):0;
@@ -590,6 +595,13 @@ window.LinkUI=(()=>{
  entry.onclick=()=>MI.open('link');
  window.addEventListener('online',()=>link.resume(true));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)link.resume()});
+ let loopTimer;
+ function wakeLink(){
+   if(!phone)return;
+   clearTimeout(loopTimer);
+   // Dormant until pairing, opening the remote, or enabling Discord.
+   if(link.fast()||dcEnabled||receivedPhones.size)loopTimer=setTimeout(loop,235);
+ }
  void initDiscord();
  void link.init();
  function loop(){
@@ -613,13 +625,19 @@ window.LinkUI=(()=>{
        bridge.send('studio:state',snapshot());
      }
      if(watching()&&now>nextLook){nextLook=now+380;draw()}
-   }finally{setTimeout(loop,link.fast()?235:1150)}
+   }finally{
+     clearTimeout(loopTimer);
+     if(!phone||link.fast()||dcEnabled||receivedPhones.size){
+       const fast=link.fast()&&(!phone||!link.waiting());
+       loopTimer=setTimeout(loop,fast?235:1150);
+     }
+   }
  }
  loop();
  return {controls,discordControls,desktop,deviceName,roomApi:link.roomApi,refreshStats:link.refreshStats,statsError:()=>ui.statsError,discordActive:()=>dcEnabled,discordChanged:()=>{if(dcEnabled)queueMicrotask(syncDiscord)},resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
    send:link.run,lyricMode:()=>link.observing()||(!phone&&link.activeLan()),
    pairEvent:async name=>{try{if(name==='lan'){await link.refresh();MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
-   render(root){panel=root;version='';local=false;draw();link.step()}
+   render(root){panel=root;version='';local=false;draw();link.step();wakeLink()}
  };
 
 })();

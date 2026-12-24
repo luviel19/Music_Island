@@ -56,6 +56,7 @@ const host = {
     }
     setWaveFor(track);
     renderTrack(); renderDetails();
+    syncVisuals();
     lfmFeed();
     window.LinkUI?.discordChanged();
   },
@@ -64,7 +65,11 @@ const host = {
     T.pos = posNow(); T.at = performance.now(); T.playing = b;
     renderPlay();
     window.MI?.record();
-    if (!b) { showNext(null); bassPulse(null); }
+    if (!b) {
+      showNext(null); bassPulse(null);
+      if (window.Android) { eqV.fill(0); bgLv.fill(0); bgPeak.fill(0); }
+    }
+    syncVisuals();
     lfmFeed();
     window.LinkUI?.discordChanged();
   },
@@ -78,6 +83,7 @@ const host = {
     renderPlay();
   },
   setProgress(pos, dur) {
+    if (!T.playing && (T.pos !== pos || (dur && T.dur !== dur))) syncVisuals();
     T.pos = pos; T.at = performance.now();
     if (dur && dur !== T.dur) { const was = T.dur; T.dur = dur; $('#tDur').textContent = fmt(dur / 1000); if (Math.abs(dur - was) > 1500) lfmFeed(); }
     tick();
@@ -107,6 +113,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let motion = true;
 function applyAppearance() {
   motion = S.settings.motion !== false && !reducedMotion.matches;
+  syncVisuals();
   document.documentElement.classList.toggle('still', !motion);
   island.dataset.backdrop = S.settings.backdrop || 'cover';
   island.classList.toggle('locked', !!S.settings.lockPosition);
@@ -134,6 +141,7 @@ function applyState() {
   if (typeof LastFm !== 'undefined') LastFm.sync(island.dataset.state === 'lastfm');
   // главному процессу нужен размер острова: свёрнутый можно прижать к самому углу, раскрытый должен целиком поместиться на экране
   syncBox();
+  syncVisuals();
 }
 function syncBox() {
   const cs = getComputedStyle(island);
@@ -304,7 +312,7 @@ function setArtwork(url) {
   next.src = url;
 }
 let ACC = CoverPalette.fallback.accent;
-let paletteFrame;
+let paletteFrame, mobilePalette = null;
 function setPalette({ accent, primary, secondary }) {
   const glow = $('.glow');
   glow.style.setProperty('--primary', 'rgb(' + primary.join(',') + ')');
@@ -312,13 +320,16 @@ function setPalette({ accent, primary, secondary }) {
   cancelAnimationFrame(paletteFrame);
   const start = performance.now(), from = ACC;
   function paint(now) {
-    const t = motion ? Math.min(1, Math.max(0, (now - start) / 920)) : 1;
+    const t = motion && !(window.Android && (window.miIdle || document.hidden || window.miSaver || !T.playing))
+      ? Math.min(1, Math.max(0, (now - start) / 920)) : 1;
     const mix = t * t * (3 - 2 * t);
     ACC = from.map((x, i) => Math.round(x + (accent[i] - x) * mix));
     document.documentElement.style.setProperty('--accent', ACC.join(','));
-    if (t < 1) paletteFrame = requestAnimationFrame(paint);
+    if (window.Android) mobilePalette = t < 1 ? paint : null;
+    else if (t < 1) paletteFrame = requestAnimationFrame(paint);
   }
   paint(start);
+  syncVisuals();
 }
 let accentFor;
 function ambient(url) {
@@ -361,7 +372,10 @@ function renderTrack() {
   ambient(t.cover);
   renderLike();
 }
-function renderLike() { $('#like').classList.toggle('liked', !!T.track && T.liked); }
+function renderLike() {
+  $('#like').classList.toggle('liked', !!T.track && T.liked);
+  if (!T.playing && S.sub === 'stage') syncVisuals();
+}
 function renderPlay() {
   island.classList.toggle('playing', T.playing);
   const waiting = T.playbackStatus === 'retrying' || T.playbackStatus === 'offline';
@@ -374,7 +388,7 @@ function tick() {
   if (!T.track || (window.Android&&(document.hidden||window.miIdle))) return;
   const clock=$('#tCur'),label=fmt(posNow()/1000);if(clock.textContent!==label)clock.textContent=label;
 }
-setInterval(tick, 250);
+if (!window.Android) setInterval(tick, 250);
 
 // Прогноз берём из текущей очереди. Не открываем список и не сдвигаем индекс.
 let previewKey = '', previewRequest = 0, remoteNext = null, shownNext = '', shownSec = 0;
@@ -418,7 +432,7 @@ function checkNext() {
   const next = P.id === 'sp' ? remoteNext?.item : P.upcoming?.();
   showNext(next, Math.ceil(left));
 }
-setInterval(checkNext, window.Android?300:125);
+if (!window.Android) setInterval(checkNext, 125);
 
 
 // ───────────────────── волна и эквалайзер ─────────────────────
@@ -453,7 +467,7 @@ function setWaveFor(t) {
     P.wave(t).then((w) => {
       if (!w?.length) return;
       waveCache.set(t.id, w);
-      if (T.track?.id === t.id) T.wave = w;
+      if (T.track?.id === t.id) { T.wave = w; syncVisuals(); }
     }).catch(() => {});
   }
 }
@@ -514,7 +528,7 @@ function drawWave(now) {
     const hovered = hoverX != null && x + bw / 2 <= hoverX && !played;
     g.shadowBlur = 0;
     if (dist < 0.8 && T.track) {
-      g.fillStyle = `rgb(${ACC.join(',')})`; g.shadowColor = `rgba(${ACC.join(',')},.9)`; g.shadowBlur = 10;
+      g.fillStyle = `rgb(${ACC.join(',')})`; g.shadowColor = `rgba(${ACC.join(',')},.9)`; g.shadowBlur = window.Android ? 0 : 10;
     } else if (played) g.fillStyle = '#fff';
     else g.fillStyle = hovered ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
     rr(g, x, y, bw, bh, bw / 2);
@@ -549,7 +563,7 @@ const hsl = (h, s, l, a = 1) => `hsla(${Math.round(h) % 360},${Math.round(s * 10
 const bassEdge = $('.bass-edge');
 let envelope = 0, beat = 0;
 function bassPulse(levels) {
-  if (!levels || !motion || S.settings.pulse === false || !T.playing) {
+  if (!levels || !motion || window.miSaver || S.settings.pulse === false || !T.playing) {
     if (beat || envelope) { beat = envelope = 0; bassEdge.style.opacity = '0'; }
     return;
   }
@@ -560,7 +574,8 @@ function bassPulse(levels) {
   envelope += (bass - envelope) * .075;
   const strength = Math.min(1, Math.max(0, bass - envelope) * 2.7 + bass * bass * .4);
   beat += (strength - beat) * (strength > beat ? .72 : .17);
-  bassEdge.style.opacity = beat.toFixed(2);
+  const opacity = String(Math.round(beat * 100) / 100);
+  if (bassEdge.style.opacity !== opacity) bassEdge.style.opacity = opacity;
 }
 
 function drawEq(now) {
@@ -608,6 +623,48 @@ const bgLv = Array(BG_COLS).fill(0), bgPeak = Array(BG_COLS).fill(0);
 const bgPh = Array.from({ length: BG_COLS }, (_, i) => (i * 2.399) % 6.283);
 const bgSp = Array.from({ length: BG_COLS }, (_, i) => 2.2 + ((i * 7) % 11) * 0.55);
 
+// Cache the three possible grid tiles at each height. On phones each column
+// then needs only a strip of lit cells and, optionally, one peak indicator.
+let gridCache;
+function mobileGrid(g, W, H, hue, sat, x0, cell, stepY, now) {
+  const color = Math.round(hue) + ':' + Math.round(sat * 100);
+  if (!gridCache || (gridCache.color !== color && (!mobilePalette || now - gridCache.time > 160))) {
+    const sheet = document.createElement('canvas');
+    sheet.width = W; sheet.height = H * 3;
+    const brush = sheet.getContext('2d');
+    for (let r = 0; r < BG_ROWS; r++) {
+      const y = H - (r + 1) * stepY + BG_GAP, f = r / BG_ROWS;
+      const dim = y > 88 && y < 144 ? .5 : y > 144 && y < 180 ? .76 : 1;
+      const shades = [r === 0 ? hsl(hue, sat, .64, .28) : 'rgba(255,255,255,.028)',
+        hsl(hue - 8 + 46 * f, Math.min(1, sat + .1), .5 + .22 * f, (.7 - .38 * f) * dim),
+        hsl(hue + 46 * f, sat, .8, .55 * dim)];
+      for (let layer = 0; layer < 3; layer++) {
+        brush.fillStyle = shades[layer];
+        for (let c = 0; c < BG_COLS; c++) brush.fillRect(x0 + c * cell, layer * H + y, BG_W, BG_H);
+      }
+    }
+    gridCache = {sheet, color, time: now};
+  }
+  const {sheet} = gridCache;
+  g.drawImage(sheet, 0, 0, W, H, 0, 0, W, H);
+  for (let c = 0; c < BG_COLS; c++) {
+    const lit = Math.round(bgLv[c] * BG_ROWS * .95);
+    const peak = Math.round(bgPeak[c] * BG_ROWS * .95);
+    const x = Math.floor(x0 + c * cell), width = Math.ceil(x0 + c * cell + BG_W) - x;
+    const split = row => Math.max(0, Math.round(H - row * stepY + BG_GAP / 2));
+    if (lit > 0) {
+      const y = split(lit);
+      g.clearRect(x, y, width, H - y);
+      g.drawImage(sheet, x, H + y, width, H - y, x, y, width, H - y);
+    }
+    if (peak > lit) {
+      const y = split(peak + 1), h = split(peak) - y;
+      g.clearRect(x, y, width, h);
+      g.drawImage(sheet, x, 2 * H + y, width, h, x, y, width, h);
+    }
+  }
+}
+
 function drawBg(now) {
   const g = bgG, W = bgCv.width, H = bgCv.height;
   g.clearRect(0, 0, W, H);
@@ -634,6 +691,7 @@ function drawBg(now) {
     bgPeak[c] = Math.max(bgPeak[c] - 0.011, bgLv[c]);
   }
   if (window.MI?.visual(g, bgLv, W, H, now)) return;
+  if (window.Android) return mobileGrid(g, W, H, hue, sat, x0, cell, stepY, now);
   const maxRows = BG_ROWS * 0.95;
   for (let c = 0; c < BG_COLS; c++) {
     const lit = Math.round(bgLv[c] * maxRows), peakRow = Math.round(bgPeak[c] * maxRows);
@@ -659,22 +717,35 @@ function drawBg(now) {
 let lastSig = '';
 // В WebView все визуальные слои обновляются в одном кадре. Таймеры воспроизведения независимы.
 const visualTasks = [];
-let visualFrame = 0, lastVisual = -Infinity;
+let nextClock = 0;
+const mobileRefresh = window.Android && mobileFrames({
+  visible: () => !document.hidden && !window.miIdle,
+  rate: () => {
+    const view = island.dataset.state, remote = window.MI?.remoteStage();
+    if (mobilePalette) return 15;
+    return mobileFrameRate({
+      view, remote, saving: window.miSaver,
+      playing: remote ? window.LinkUI?.peer()?.playing : T.playing,
+      lyrics: $('#immersive').classList.contains('is-singing'),
+      look: view === 'studio' && window.MI?.tab === 'look',
+      effects: view !== 'studio' && island.dataset.skin === 'particles' && motion && !window.miSaver,
+      ring: window.MI?.options.ring && !window.miSaver,
+    });
+  },
+  paint(now) {
+    mobilePalette?.(now);
+    if (now >= nextClock) {
+      nextClock = now + 300;
+      tick(); checkNext();
+    }
+    for (const paint of visualTasks) paint(now);
+  },
+});
 function syncVisuals() {
   if (!window.Android) return;
-  if (document.hidden || window.miIdle) {
-    cancelAnimationFrame(visualFrame);
-    visualFrame = 0;
-    lastVisual = -Infinity;
-  } else if (!visualFrame) visualFrame = requestAnimationFrame(paintVisuals);
-}
-function paintVisuals(now) {
-  visualFrame = 0;
-  if (document.hidden || window.miIdle) return;
-  syncVisuals();
-  if (now - lastVisual < 32) return;
-  lastVisual = now;
-  for (const paint of visualTasks) paint(now);
+  lastSig = '';
+  nextClock = 0;
+  mobileRefresh();
 }
 function onVisualFrame(paint, desktopInterval) {
   if (!window.Android) { setInterval(() => paint(performance.now()), desktopInterval); return; }
@@ -682,6 +753,7 @@ function onVisualFrame(paint, desktopInterval) {
   syncVisuals();
 }
 document.addEventListener('visibilitychange', syncVisuals);
+if (window.Android) window.addEventListener('resize', syncVisuals);
 onVisualFrame(now => {
   const st = island.dataset.state;
   if (st !== 'compact' && st !== 'expanded' && st !== 'karaoke') { bassPulse(null); return; }
@@ -903,6 +975,7 @@ function seekFrom(e) {
   const r = bar.getBoundingClientRect();
   const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   T.pos = ratio * T.dur; T.at = performance.now(); tick();
+  syncVisuals();
   guard(() => P.seek(T.pos))();
 }
 bar.addEventListener('pointerdown', (e) => { S.busy = true; bar.setPointerCapture(e.pointerId); seekFrom(e); });
@@ -914,6 +987,7 @@ bar.addEventListener('pointerup', (e) => { S.busy = false; evalOver(e.clientX, e
 // ───────────────────── громкость ─────────────────────
 let volT, lastVol = 0.7;
 function renderVol() {
+  if (!T.playing && S.sub === 'stage') syncVisuals();
   $('#vfill').style.width = `${T.volume * 100}%`;
   $('#vPct').textContent = Math.round(T.volume * 100);
   $('#volIcon').setAttribute('href', T.volume === 0 ? '#i-mute' : '#i-vol');

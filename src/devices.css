@@ -152,7 +152,6 @@ html:not(.mobile) #island.dragging .l-stage{cursor:grabbing}
 .mobile #island:is([data-state=studio],[data-state=stage],.stage-stack) .l-expanded *{animation-play-state:paused}
 .mobile #island .artwork img{filter:blur(5px) saturate(1.17)}
 .mobile #island:not([data-state=stage]) .record img{animation:none}
-.mobile #island:not(.playing) .ambience{animation-play-state:paused}
 
 .mobile .pc-line{font-size:16px;min-height:41px}
 .mobile .device-key{height:50px;width:52px}
@@ -178,3 +177,16 @@ html:not(.mobile) #island.dragging .l-stage{cursor:grabbing}
 :is(.deck,.l-stage) input[type=range]:active::-webkit-slider-thumb {scale:1.26}
 :is(.deck,.l-stage) input[type=range]:disabled {opacity:.55}
 
+
+/* The compact Android overlay is present throughout playback. Updating a
+   transform only on clock ticks avoids a continuous width transition. */
+.mobile #miProg i{width:100%;transform-origin:left center;transition:none}
+.mobile #island .bass-edge{transition:none}
+.mobile #island:not([data-state=expanded]) .l-expanded .cover-m,
+.mobile #island:not([data-state=compact]):not([data-state=karaoke]) .cover-s{animation-play-state:paused!important}
+.mobile.energy-saving #island :is(.ambience,.record img,.cover-s,.cover-m){animation-play-state:paused!important}
+.mobile.energy-saving #island :is(#dust,.bass-edge){display:none}
+.mobile.energy-saving #island .artwork img{filter:none}
+.mobile.energy-saving #island .artwork::after{background:rgba(5,6,12,.64)}
+.mobile #island:not(.playing) .upd-dot,.mobile.energy-saving .upd-dot{animation:none}
+.mobile #island:not(.playing) .ambience{animation-play-state:paused!important}

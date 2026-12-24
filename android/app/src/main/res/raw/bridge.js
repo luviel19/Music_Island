@@ -197,30 +197,8 @@ document.addEventListener('DOMContentLoaded', function () {
   lg('page start');
 })();
 
-// Звук без звука: Web Audio-контекст эквалайзера система может приостановить (экран, другой плеер). Следим и будим его.
-(function () {
-  function lg(m) { try { window.electronBridge.send('mi:log', String(m).slice(0, 300)); } catch (e) {} }
-  var Orig = window.AudioContext, all = [];
-  if (Orig) {
-    var Wrapped = function (o) {
-      var c = new Orig(o); all.push(c);
-      c.addEventListener('statechange', function () { lg('ctx ' + c.state); if (c.state !== 'running') c.resume().catch(function () {}); });
-      return c;
-    };
-    Wrapped.prototype = Orig.prototype;
-    window.AudioContext = Wrapped;
-    setInterval(function () {
-      all.forEach(function (c) { if (c.state !== 'running') { lg('ctx wake from ' + c.state); c.resume().catch(function () {}); } });
-    }, 1500);
-  }
-  ['ended', 'pause', 'playing', 'emptied', 'abort', 'seeking', 'error', 'stalled', 'waiting'].forEach(function (n) {
-    document.addEventListener(n, function (e) {
-      var a = e.target; if (!a || a.tagName !== 'AUDIO') return;
-      lg('audio ' + n + ' t=' + Math.round(a.currentTime * 10) / 10 + '/' + Math.round(a.duration || 0) + ' rs=' + a.readyState + (all[0] ? ' ctx=' + all[0].state : ''));
-    }, true);
-  });
-})();
-
+// AudioFx manages the shared audio context. A suspended context is normal
+// when paused, on YouTube, or when following an external media session.
 // События звука не всплывают до document у элемента вне страницы: подписываемся на сам элемент при первом play()
 (function () {
   function lg(m) { try { window.electronBridge.send('mi:log', String(m).slice(0, 300)); } catch (e) {} }
@@ -239,9 +217,3 @@ document.addEventListener('DOMContentLoaded', function () {
     return play.apply(this, arguments);
   };
 })();
-
-// После обрыва связи плеер Яндекса ждёт событие «online»; в WebView оно приходит не всегда, поэтому напоминаем ему сами
-setInterval(function () {
-  var st = document.getElementById('playbackStatus');
-  if (st && !st.hidden && /Ожидаем/.test(st.textContent) && navigator.onLine !== false) window.dispatchEvent(new Event('online'));
-}, 8000);

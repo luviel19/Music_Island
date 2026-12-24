@@ -46,6 +46,7 @@ Start a song on your PC, then choose that PC in the remote panel on your phone. 
 ## ✨ Features
 
 - **Floating island.** Hover over the desktop widget for artwork, controls and the queue. Click the waveform to seek. On Android, place the island beside or below the camera cutout.
+- **Battery saver on Android.** The island slows animations and turns off lighting effects when Android reports heat or enters power saving mode. To keep this mode on, go to «Плеер» → «Воспроизведение» → «Экономия заряда».
 - **Yandex Music, SoundCloud and YouTube.** Search all three services in one query. Use the 10-band equalizer for Yandex Music and SoundCloud, or tune My Wave by mood and activity.
 - **Spotify and system media.** Music Island on Windows includes an embedded Spotify web player. On Android, use the system player to control the Spotify app.
 - **Karaoke.** Follow a single line in the island or open full-screen lyrics. Tap a synced line to jump to it. Word timing is estimated when LRCLIB supplies line timestamps only.

@@ -201,7 +201,7 @@ Providers.register((() => {
     xf = null;
     els.forEach((el) => { el.volume = volume; });
   }
-  function resetAudio() { dropPre(); endXf(); els.forEach(clearEl); }
+  function resetAudio() { stopWatch(); clearTimeout(offlineTimer); dropPre(); endXf(); els.forEach(clearEl); }
   async function prepareNext() {
     if (pre || xf || !active || !playback || playback.failed) return;
     const nt = Q.queue[Q.idx + 1];
@@ -254,13 +254,23 @@ Providers.register((() => {
     return true;
   }
   // страж: если звук застрял (часы стоят, данных нет) несколько секунд подряд, перезагружаем трек с этого места
-  let stuck = { t: -1, n: 0 };
-  setInterval(() => {
+  const stuck = { t: -1, n: 0 };
+  let watchdog, offlineTimer;
+  function stopWatch() {
+    clearInterval(watchdog);
+    watchdog = null;
+    stuck.n = 0;
+    stuck.t = -1;
+  }
+  on('play', () => {
+    if (active && !audio.paused && !watchdog) watchdog = setInterval(checkStream, 2000);
+  });
+  function checkStream() {
     if (!active || !playback || playback.failed || !playback.wantsPlay || Q.loadedId !== cur()?.id || audio.paused || xf || seekPending) { stuck.n = 0; return; }
     const t = audio.currentTime;
     if (audio.readyState < 3 && Math.abs(t - stuck.t) < 0.05) { if (++stuck.n >= 3) { stuck.n = 0; recoverPlayback(); } } else stuck.n = 0;
     stuck.t = t;
-  }, 2000);
+  }
 
   function watchEnd() {
     if (!playback?.wantsPlay || playback.failed || Q.loadedId !== cur()?.id) return;
@@ -284,6 +294,7 @@ Providers.register((() => {
   }
 
   async function loadPlayback(attempt) {
+    clearTimeout(offlineTimer);
     const seq = ++Q.playSeq;
     attempt.failed = false;
     attempt.wantsPlay = true;
@@ -318,6 +329,18 @@ Providers.register((() => {
     saveResume(true);
     if (attempt.retries >= 3) {
       host.setPlaybackStatus('offline');
+      // Some WebViews miss the online event. Only retry this failed track,
+      // never broadcast synthetic network changes to Connect or other providers.
+      if (window.Android) {
+        const retry = () => {
+          if (!active || playback !== attempt || !attempt.failed || !attempt.wantsPlay) return;
+          if (navigator.onLine === false) { offlineTimer = setTimeout(retry, 30000); return; }
+          host.setPlaybackStatus('retrying');
+          loadPlayback(attempt);
+        };
+        attempt.backoff = Math.min(60000, (attempt.backoff || 4000) * 2);
+        offlineTimer = setTimeout(retry, attempt.backoff);
+      }
       return;
     }
     host.setPlaybackStatus('retrying');
@@ -330,6 +353,7 @@ Providers.register((() => {
 
   function cancelRecovery() {
     if (!playback?.wantsPlay) return;
+    clearTimeout(offlineTimer);
     playback.wantsPlay = false;
     if (playback.failed || !Q.loadedId) {
       Q.playSeq++;
@@ -381,10 +405,14 @@ Providers.register((() => {
   on('playing', () => {
     if (!active) return audio.pause();
     if (!playback?.wantsPlay) return audio.pause();
-    if (!playback.failed && Q.loadedId === cur()?.id) host.setPlaying(true);
+    if (!playback.failed && Q.loadedId === cur()?.id) {
+      playback.backoff = 0;
+      host.setPlaying(true);
+    }
   });
   on('pause', () => {
     if (!active || !audio.paused) return;
+    stopWatch();
     endXf();
     host.setPlaying(false);
     if (playback && !playback.failed && Q.loadedId === cur()?.id && audio.readyState > 0) {
@@ -412,6 +440,7 @@ Providers.register((() => {
     saveResume();
     host.setProgress(audio.currentTime * 1000, isFinite(audio.duration) ? audio.duration * 1000 : 0);
     watchEnd();
+    window.__miPreload?.(audio);
   });
 
   els.forEach((el) => { el.volume = volume; });

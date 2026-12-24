@@ -353,26 +353,32 @@
   // ссылка помечается номером трека: приложение по нему узнаёт заранее скачанный трек, хотя адрес у Яндекса каждый раз новый
   function ymMark(u, id, extra) { return u + (u.indexOf('?') < 0 ? '?' : '&') + 'mi_t=' + encodeURIComponent(id) + (extra || ''); }
   local['ym:url'] = function (id) { id = String(id); return ymDirectUrl(id).then(function (u) { return ymMark(u, id); }); };
-  // предзагрузка: пока играет трек, скачиваем следующие три
-  var ymPre = {}, ymPreBusy = false, ymUrls = {};
-  setInterval(function () {
-    var a = window.__miAudio;
-    if (ymPreBusy || !window.__ymUpcoming || !a || a.paused || a.currentTime < 4 || String(a.__miSrc || a.src).indexOf('/get-mp3') < 0) return;
-    var ids = window.__ymUpcoming(3).filter(function (id) { return id && !ymPre[id]; });
-    if (!ids.length) return;
-    var id = String(ids[0]);
-    ymPre[id] = Date.now(); ymPreBusy = true;
-    ymDirectUrl(id).then(function (u) { ymUrls[id] = ymMark(u, id); var im = new Image(); im.onerror = function () { delete ymPre[id]; }; im.src = ymMark(u, id, '&mi_pf=1'); })
-      .catch(function () { delete ymPre[id]; })
-      .then(function () { ymPreBusy = false; });
-    var keys = Object.keys(ymPre); if (keys.length > 30) delete ymPre[keys[0]];
-  }, 2500);
-  // следующие треки забираем и в память страницы (blob): тогда они стартуют мгновенно и перематываются без сбоев
-  setInterval(function () {
-    var a = window.__miAudio;
-    if (!window.__ymUpcoming || !window.__miFull || !a || a.paused) return;
-    window.__ymUpcoming(2).forEach(function (id) { id = String(id); if (ymUrls[id]) window.__miFull(id, ymUrls[id]); });
-  }, 3000);
+  // Предзагрузка следует за timeupdate активной песни. Без музыки нет таймеров.
+  var ymPre = new Map(), ymPreBusy = false, nextPreload = 0;
+  window.__miPreload = function (a) {
+    if (window.miSaver || ymPreBusy || a.paused || a.currentTime < 4 || !window.__ymUpcoming ||
+        (window.ListeningUI && window.ListeningUI.following()) || performance.now() < nextPreload ||
+        String(a.__miSrc || a.src).indexOf('/get-mp3') < 0) return;
+    nextPreload = performance.now() + 3000;
+    var ids = window.__ymUpcoming(3).filter(Boolean).map(String);
+    ids.slice(0, 2).forEach(function (id) {
+      var url = ymPre.get(id);
+      if (url && window.__miFull) window.__miFull(id, url);
+    });
+    var id = ids.find(function (id) { return !ymPre.has(id); });
+    if (!id) return;
+    ymPreBusy = true;
+    ymDirectUrl(id).then(function (u) {
+      if (window.miSaver || a.paused || window.__miAudio !== a ||
+          (window.ListeningUI && window.ListeningUI.following()) ||
+          !window.__ymUpcoming(3).map(String).includes(id)) return;
+      var im = new Image();
+      ymPre.set(id, ymMark(u, id));
+      if (ymPre.size > 30) ymPre.delete(ymPre.keys().next().value);
+      im.onerror = function () { ymPre.delete(id); };
+      im.src = ymMark(u, id, '&mi_pf=1');
+    }).catch(function () {}).finally(function () { ymPreBusy = false; });
+  };
   local['ym:like'] = function (a) {
     return ymGetUid().then(function (uid) {
       return ymApi('/users/' + uid + '/likes/tracks/' + (a.like ? 'add-multiple' : 'remove'), { method: 'POST', form: { 'track-ids': a.id } });

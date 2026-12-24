@@ -64,11 +64,12 @@ const Lyrics = (() => {
     note('Ищем текст…');
     try {
       const res = await host.raw('lyrics:get', { title: t.title, artist: t.artists, album: t.album, durationMs: t.durationMs || T.dur });
-      if (my === seq) show(res);
+      if (my === seq) { show(res); syncVisuals(); }
     } catch (e) {
       if (my !== seq) return;
       note(`Не удалось загрузить текст: ${e.message}`);
-      setTimeout(() => { if (my === seq) key = ''; }, 10000); // через 10 секунд пробуем ещё раз
+      syncVisuals();
+      setTimeout(() => { if (my === seq) { key = ''; syncVisuals(); } }, 10000); // через 10 секунд пробуем ещё раз
     }
   }
 
@@ -134,10 +135,19 @@ const Lyrics = (() => {
       if (off === 0 && visible()) render();
       prepareWords();
     }
-    if (miniOn) follow(pos);
+    if (miniOn && !(window.Android && (document.hidden || window.miIdle))) follow(pos);
   }
   new ResizeObserver(() => { highlight = -1; }).observe(mini);
-  setInterval(tick, window.Android?105:75);
+  if (window.Android) {
+    // Use the island clock. A linked device can still request lyrics while the display sleeps.
+    let last = -Infinity, lastTrack, lastMini;
+    onVisualFrame(now => {
+      if (T.playing && now - last < 80 && lastTrack === T.track && lastMini === S.settings.miniLyrics) return;
+      lastTrack = T.track; lastMini = S.settings.miniLyrics;
+      last = now;
+      tick();
+    });
+  } else setInterval(tick, 75);
   miniButton.onclick = guard(async () => {
     await host.setSetting({ miniLyrics: !S.settings.miniLyrics });
     tick();
@@ -182,6 +192,7 @@ const Lyrics = (() => {
   document.addEventListener('mouseleave', () => { clearTimeout(peekT); peekT = setTimeout(() => setPeek(false), 250); });
   new MutationObserver(() => { if (!visible()) setPeek(false); }).observe(island, { attributes: true, attributeFilter: ['data-state'] });
   function page(remote=false) {
+    if (remote && window.Android && window.LinkUI?.lyricMode()) tick();
     if(!data||key!==trackKey())return {lines:[],synced:false,empty:key===trackKey()?body.textContent:'Ищем текст…'};
     const start=remote&&data.synced?Math.max(0,Math.floor(cur/8)*8-8):0;
     return {synced:!!data.synced,lines:remote?data.lines.slice(start,start+23).map(({s,t})=>({s,t})):data.lines,
