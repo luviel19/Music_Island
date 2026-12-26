@@ -93,6 +93,7 @@ window.MI = (() => {
   const header={look:'Оформление',player:'Настройки плеера',stats:'Итоги',history:'История',link:'Устройства',room:'Комната'};
   let showDiscordFirst=false;
   function open(which='look') {
+    if(S.setup)return;
     showDiscordFirst=which==='discord';
     tab=showDiscordFirst?'player':Object.hasOwn(header,which)?which:'look';
     S.open=true;setSub('studio');render();
@@ -259,6 +260,8 @@ window.MI = (() => {
     setting(body,'Мини-караоке','miniLyrics',false);
     setting(body,'Пульсация под бас','pulse');
     setting(body,'Анимации острова','motion');
+    if(phone)toggle(body,'Анимация Face ID при любой разблокировке',Welcome.unlockEnabled(),Welcome.setUnlock);
+    body.append(btn('Мастер первого запуска',()=>Welcome.open()));
   }
   function syncSettings(settings){
     if(island.dataset.state!=='studio')return;

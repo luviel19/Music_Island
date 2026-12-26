@@ -10,6 +10,12 @@ Thanks for your interest! / Спасибо за интерес к проекту
 
 Commits: short imperative messages in English or Russian. / Сообщения коммитов: короткие, по делу, на английском или русском.
 
+## Signed Android test builds
+
+In the original repository, run **Actions → Music Island Release → Run workflow** on `main`. Enter the version from `package.json` and choose `signed-test`. The workflow runs tests, builds the full Android app and checks the package ID, version, alignment and signing certificate. Download the `android-signed-test` artifact within one day. The workflow skips the Windows and Connect archives and leaves releases and tags unchanged.
+
+The APK uses the production package ID and signing key. It updates the main installation and shares its data. Increment `versionCode` for the next update. Use `:app:assembleDebug` for a separate installation. The public repository's Actions artifacts can be downloaded by other readers.
+
 ## Website and downloads
 
 Run `node scripts/build-site.js` to regenerate the site and download blocks in both READMEs offline. After publishing a stable release, run `node scripts/build-site.js --refresh` with GitHub CLI installed. This reads the latest public release and updates `scripts/site-release.json` only when both the installer and the APK are available. Run `node scripts/check-site.js` and commit the manifest, README files and generated pages together.

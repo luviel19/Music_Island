@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="devices.css">
 <link rel="stylesheet" href="settings.css">
 <link rel="stylesheet" href="listening.css">
+<link rel="stylesheet" href="welcome.css">
 </head>
 <body>
 
@@ -27,6 +28,9 @@
     <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c2 0 3.5 1 4.5 3l2 4c1 2 2.5 3 4.5 3H21M18 14l3 3-3 3M3 17h3.5c1.3 0 2.4-.5 3.2-1.4M13.3 8.4C14.1 7.5 15.2 7 16.5 7H21M18 4l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#fa3853"/><path fill="white" d="M17.9 5.3q0-.8-.8-.6L9 6.4q-.7.1-.7.9v8.2l-1.6.3c-3.1.6-2.4 4.7.7 4 1.6-.3 2.2-1.3 2.2-2.6V10l7-1.4v5.3l-1.6.3c-3 .6-2.5 4.7.6 4 1.6-.3 2.3-1.2 2.3-2.6z"/></symbol>
+    <symbol id="i-deezer" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#a235ff"/><path d="M4.6 9v4m2.5-6v8M9.6 6.5v11M12 9v10m2.4-12.5v11M17 7v8m2.4-6v4" stroke="white" fill="none" stroke-width="1.85" stroke-linecap="round"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#47e0d0"/><g stroke="#08282c" stroke-width="1.65" fill="none" stroke-linecap="round"><path d="M7 6.5q-5 5.5 0 11M17 6.5q5 5.5 0 11M9.4 9q-3 3 0 6M14.6 9q3 3 0 6"/><circle cx="12" cy="12" r=".7"/></g></symbol>
     <symbol id="i-ym" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffdb4d"/><text x="12" y="17.2" text-anchor="middle" font-size="14" font-weight="800" fill="#000" font-family="Segoe UI, Arial">Я</text></symbol>
     <symbol id="i-sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6.5 9.3c3.6-1.1 7.6-.8 11 1M7.2 12.6c3-.9 6.2-.6 9 .9M8 15.7c2.4-.7 4.8-.4 6.9.7" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-media" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#7d7aff"/><path d="M10.2 7.3v7.1a2.4 2.4 0 1 0 1.5 2.2V10.2l4.3-1V6.4l-5.8.9z" fill="#fff"/></symbol>
@@ -76,6 +80,8 @@
 
     <div class="volume-pill"><small></small><svg><use href="#i-vol"/></svg><input id="quickVolume" aria-label="Громкость" type="range" min="0" max="100"><b></b></div>
     <section class="layer l-studio" id="studio"></section>
+    <section class="layer l-welcome" id="welcome" role="dialog" aria-label="Настройка Music Island" hidden></section>
+    <div id="unlockFx" aria-hidden="true"></div>
     <section class="layer l-stage" id="immersive"></section>
     <!-- компактный вид -->
     <section class="layer l-compact">
@@ -267,11 +273,14 @@
 <script src="providers/sc.js"></script>
 <script src="providers/yt.js"></script>
 <script src="providers/sp.js"></script>
+<script src="providers/web.js"></script>
+<script src="providers/radio.js"></script>
 <script src="providers/media.js"></script>
 <script src="palette.js"></script>
 <script src="island-features.js"></script>
 <script src="drag-motion.js"></script>
 <script src="mobile-visuals.js"></script>
+<script src="welcome.js"></script>
 <script src="app.js"></script>
 <script src="search.js"></script>
 <script src="visual.js"></script>

@@ -521,6 +521,11 @@
   var scPage = function (j, pick) { return { tracks: scList((j.collection || []).map(pick).filter(Boolean)), next: j.next_href || null }; };
 
   local['sc:status'] = function () { return scHasToken().then(function (a) { return { authed: a }; }); };
+  local['sc:profile'] = function () {
+    return scApi('/me', { auth: true }).then(function (me) {
+      return { authed: !!me.id, name: me.username || me.full_name || '' };
+    });
+  };
   local['sc:logout'] = function () { try { localStorage.removeItem('sc_uid'); } catch (e) {} return raw.call(bridge, 'secret:clear', 'sc').then(function () { return true; }); };
   local['sc:load'] = function (a) {
     if (a.mode === 'trend' && a.tag) {

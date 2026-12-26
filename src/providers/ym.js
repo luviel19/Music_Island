@@ -496,6 +496,7 @@ Providers.register((() => {
     searchAlbums: (h, q) => h.raw('ym:searchAlbums', q),
     albumTracks: (h, album) => h.raw('ym:album', album.id),
     stop() {
+      if (!host) return;
       saveResume(true);
       host.setPlaybackStatus(null);
       active = false; Q.loadSeq++; Q.playSeq++; playback = null;

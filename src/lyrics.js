@@ -61,6 +61,7 @@ const Lyrics = (() => {
     key = trackKey();
     const my = ++seq;
     if (!t) { note('Сейчас ничего не играет'); return; }
+    if (S.source === 'radio') { note('Прямой эфир · текст недоступен'); return; }
     note('Ищем текст…');
     try {
       const res = await host.raw('lyrics:get', { title: t.title, artist: t.artists, album: t.album, durationMs: t.durationMs || T.dur });

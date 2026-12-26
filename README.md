@@ -82,10 +82,18 @@ The screenshots and demo use the app interface with sample data. The interface i
 
 | Service | How to connect |
 |---|---|
-| **Yandex Music** | The island explains how to get a token and shows a paste button. The token is stored only on your PC, encrypted |
-| **SoundCloud** | Listening works without sign-in. For likes, paste the `oauth_token` cookie value |
+| **Yandex Music** | Choose “Sign in with Yandex”. Pasting a token is also supported |
+| **SoundCloud** | Choose “Sign in with SoundCloud” for likes. Trends and links work without signing in |
 | **Spotify** | Choose “Spotify”, press “Connect account” and sign in on the Spotify page |
 | **YouTube, system player** | No sign-in |
+
+### Preview features in source builds
+
+On first launch, choose a theme, select a music service and optionally pair devices. Show the QR code on the PC, scan it on your phone and compare the digits on both screens before confirming. Reopen setup under Appearance or from the Windows tray.
+
+- Apple Music and Deezer use separate WebView2 profiles on Windows. Sign in on the service’s website and choose a track. If sign-in cannot be confirmed, choose “Continue with the web player”. Playback depends on your region, subscription and WebView2 support. On Android use the system player to control the installed apps.
+- Internet radio offers ten live stations. Choose one from the queue and use the heart button to pin favourites at the top. Live streams cannot be scrubbed.
+- The optional Android Face ID animation plays on device unlock regardless of method. The island does not identify the unlock method. Disable the effect under Appearance.
 
 ### Windows shortcuts
 
@@ -218,7 +226,7 @@ Installer: `npm run dist` produces `dist/Music-Island-Setup-*.exe`. For the VPN 
 
 ### Android
 
-With JDK 17 and Android SDK 34, run `gradlew.bat :app:assembleDebug` on Windows or `./gradlew :app:assembleDebug` on Linux from the `android` directory. A debug build has a different signature and cannot update an official installation.
+With JDK 17 and Android SDK 34, run `gradlew.bat :app:assembleDebug` on Windows or `./gradlew :app:assembleDebug` on Linux from the `android` directory. The debug build installs as Music Island Preview (`com.luviel.musicisland.preview`) alongside the official app. It has separate settings, permissions and device pairings. To avoid two overlays, turn off the island in the app you aren't using.
 
 For direct Android builds, put your own `DiscordSocialSdk-1.11.25943.zip` beside `package.json` and run `gradlew.bat -PrequireDiscordSdk=true :app:assembleRelease` from `android` with NDK 27.2.12479018 and CMake 3.22.1. Builds without the archive and flag support forwarding via PC. Keep the SDK and the extracted AAR out of Git.
 

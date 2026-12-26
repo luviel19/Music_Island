@@ -167,6 +167,11 @@ module.exports = function createSoundCloud(ctx) {
 
   const handlers = {
     status: () => ({ authed: !!getToken() }),
+    profile: async () => {
+      if (!getToken()) return { authed: false };
+      const me = await api('/me', { auth: true });
+      return { authed: !!me.id, name: me.username || me.full_name || '' };
+    },
 
     login: () => new Promise((resolve) => {
       const ses = ctx.session.fromPartition('persist:soundcloud');

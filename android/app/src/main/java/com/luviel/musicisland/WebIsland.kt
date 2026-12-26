@@ -315,6 +315,9 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             when (intent.action) {
                 android.content.Intent.ACTION_SCREEN_OFF -> updateDrawing(false)
                 android.content.Intent.ACTION_SCREEN_ON -> { updateEnergy(); updateDrawing(true) }
+                android.content.Intent.ACTION_USER_PRESENT -> if (attached && !blocked && !hiddenNow) {
+                    web.evaluateJavascript("window.Welcome?.unlock()", null)
+                }
                 PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> updateEnergy()
             }
         }
@@ -698,6 +701,7 @@ class WebIsland(private val ctx: Context, accessibility: Boolean) {
             attached = true
             val filter = android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply {
                 addAction(android.content.Intent.ACTION_SCREEN_ON)
+                addAction(android.content.Intent.ACTION_USER_PRESENT)
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             }
             if(Build.VERSION.SDK_INT>=33)ctx.registerReceiver(screenReceiver,filter,Context.RECEIVER_NOT_EXPORTED)

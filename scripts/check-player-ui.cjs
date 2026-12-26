@@ -32,6 +32,7 @@ const run = async (browser, width, height, phone, quick) => {
       phone +
       ';(' +
       function (tracks, phone) {
+        localStorage.setItem('music-island:welcome-v1','1');
         const settings = {
           source: 'ym',
           mode: 'wave',
@@ -248,6 +249,7 @@ return {state:island.dataset.state,bad,center:d?Math.round(d.x+d.width/2-b.x-b.w
     );
   }
   await page.addInitScript(({phone})=>{
+    localStorage.setItem('music-island:welcome-v1','1');
     const hour=3600000;
     window.testAccount='b'.repeat(64);
     localStorage.setItem('island:plays:1',JSON.stringify([{title:'Город засыпает',artists:'Север',start:Date.now(),ms:2*hour,hours:{12:2*hour}}]));

@@ -78,7 +78,7 @@ function sanitizeStored(raw, sources) {
 }
 
 // Каналы, которые интерфейс острова может вызывать (дублируются в preload.js: там нельзя подключать файлы)
-const PROVIDER_IDS = ['ym', 'sc', 'yt', 'sp', 'media'];
+const PROVIDER_IDS = ['ym', 'sc', 'yt', 'sp', 'media', 'apple', 'deezer'];
 const INVOKE = new RegExp(`^(studio:[a-zA-Z]{1,32}|settings:(get|set)|update:(get|open)|open:external|lyrics:get|lastfm:(status|login|logout|state)|(${PROVIDER_IDS.join('|')}):[A-Za-z]{1,32})$`);
 const SEND = new Set(['studio:state','studio:mirror','studio:reply','studio:output','win:ignore', 'win:focusable', 'win:box', 'win:drag-start', 'win:drag-move', 'win:drag-end']);
 const RECEIVE = new Set(['studio:button','studio:discord','studio:remote','update', 'settings', 'cmd', 'shift']);

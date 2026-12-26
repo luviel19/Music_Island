@@ -12,6 +12,7 @@ const out='dist/listening-ui';
 fs.mkdirSync(out,{recursive:true});
 const errors=[];
 function setup(phone){
+  localStorage.setItem('music-island:welcome-v1','1');
   // PCM mono, 8 kHz, 120 seconds.
   const length=8000*120,bytes=new Uint8Array(length+44),view=new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode('RIFF    WAVEfmt '));

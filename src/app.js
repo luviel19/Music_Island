@@ -135,7 +135,7 @@ island.addEventListener('animationend', (e) => {
 
 function applyState() {
   if (S.open) island.classList.remove('entering');
-  island.dataset.state = !S.open ? 'compact' : T.authNeeded && S.sub!=='studio' && !(S.sub==='stage'&&window.MI?.remoteStage()) ? 'auth' : S.sub;
+  island.dataset.state = S.setup ? 'welcome' : !S.open ? 'compact' : T.authNeeded && S.sub!=='studio' && !(S.sub==='stage'&&window.MI?.remoteStage()) ? 'auth' : S.sub;
   window.MI?.state(island.dataset.state);
   if (typeof Search !== 'undefined') Search.sync(island.dataset.state === 'search');
   if (typeof LastFm !== 'undefined') LastFm.sync(island.dataset.state === 'lastfm');
@@ -148,11 +148,13 @@ function syncBox() {
   bridge.send('win:box', parseFloat(cs.getPropertyValue('--w')) || 240, parseFloat(cs.getPropertyValue('--h')) || 38);
 }
 function setOpen(v) {
+  if (S.setup) return;
   S.open = v;
   if (!v) S.sub = 'expanded';
   applyState();
 }
 function setSub(v) {
+  if (S.setup) return;
   S.sub = v;
   if (v === 'queue') { T.queue = []; renderQueue(true); P.getQueue(); }
   if (v === 'eq') renderEq();
@@ -185,6 +187,7 @@ document.addEventListener('mouseleave', () => setOver(false));
 // ───────────────────── перетаскивание острова ─────────────────────
 let pd = null, justDragged = false;
 island.addEventListener('pointerdown', (e) => {
+  if (S.setup) return;
   if (e.button !== 0) return;
   if (!window.Android && e.target.closest('.l-stage')) {
     if (e.target.closest('button,input,label,.stage-seek,.sing-box,.stage-controls,.stage-options')) return;
@@ -233,6 +236,7 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) island
 let clickTimer;
 const controlSelector = 'button, input, a, .bar, .qitem, .list, .sbox, .srow, .eq-bands, .eq-presets, .lw, .lyr-body, .vol-pop, .l-studio, .l-stage, .volume-pill';
 island.addEventListener('click', (e) => {
+  if (S.setup) return;
   if (justDragged || e.target.closest(controlSelector) || window.MI?.consumeClick(e)) return;
   const action = S.settings.doubleClick || 'toggle';
   clearTimeout(clickTimer);
@@ -368,7 +372,7 @@ function renderTrack() {
   $('#title').textContent = t.title;
   $('#artist').textContent = t.artists;
   setCover($('.cover-s'), t.cover); setCover($('#cover'), t.cover);
-  $('#tDur').textContent = fmt(T.dur / 1000);
+  $('#tDur').textContent = S.source === 'radio' ? 'ЭФИР' : fmt(T.dur / 1000);
   ambient(t.cover);
   renderLike();
 }
@@ -809,13 +813,15 @@ function renderControls() {
   $('#toQueue').style.display = cp.queue === false ? 'none' : '';
   $('#vol').style.display = cp.volume === false ? 'none' : '';
   $('#toPanel').style.display = cp.panel ? '' : 'none';
+  $('#toPanel').dataset.tip = 'Открыть ' + P.name;
+  $('#bar').style.pointerEvents = cp.seek === false ? 'none' : '';
   $('#toInfo').style.display = cp.info === false ? 'none' : '';
   seg.style.display = P.modes.length ? '' : 'none';
   $('#toEq').style.display = cp.eq === false ? 'none' : '';
   $('#toEq').classList.toggle('on', !!S.settings.eq?.on && cp.eq !== false);
   $('#srcIcon').setAttribute('href', `#${P.icon}`);
   $('#src').dataset.tip = `Источник: ${P.name}`;
-  $('#qTitle').textContent = `${P.name} · далее`;
+  $('#qTitle').textContent = P.id === 'radio' ? 'Станции · любимые сверху' : `${P.name} · далее`;
 }
 function renderDetails() {
   const t = T.track; if (!t) return;
@@ -1300,6 +1306,8 @@ bridge.on('update', showUpdate);
 bridge.on('settings', (s) => { S.settings = s; applyAppearance(); window.MI?.syncSettings(s); if (P) renderControls(); });
 bridge.on('cmd', (c) => {
   const [name, arg] = c.split(':');
+  if (S.setup && !['join','lan','energy','network','drawing'].includes(name)) return;
+  if (name === 'welcome') return Welcome.open();
   if (window.MI?.command(name,arg)) return;
   if (name === 'reveal') revealIsland();
   else if (name === 'pause' && S.settings.pauseOnUnplug !== false && window.ListeningUI?.following()) {
@@ -1314,7 +1322,7 @@ bridge.on('cmd', (c) => {
   else if (name === 'source') setSource(arg);
   else if (name === 'mode') { if (P.modes.some((m) => m.id === arg)) setMode(arg); }
   else if (name === 'lastfm') { setOpen(true); setSub('lastfm'); }
-  else if (name === 'logout' && arg === P.id) { T.authNeeded = false; host.authRequired(); }
+  else if (name === 'logout' && arg === P.id && P.authView) { T.authNeeded = false; host.authRequired(); }
 });
 
 // ───────────────────── Last.fm ─────────────────────
@@ -1323,7 +1331,7 @@ let lfmT = null;
 function lfmFeed() {
   clearTimeout(lfmT);
   lfmT = setTimeout(() => {
-    const t = T.track;
+    const t = S.source === 'radio' ? null : T.track;
     bridge.invoke('lastfm:state', { t: t?.title || '', a: t?.artists || '', d: (T.dur || t?.durationMs || 0) / 1000, p: !!(t && T.playing) }).catch(() => {});
   }, 400);
 }
@@ -1372,6 +1380,7 @@ const LastFm = (() => {
 
 // ───────────────────── старт ─────────────────────
 (async function init() {
+  if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
   S.settings = await call('settings:get');
   applyAppearance();
   revealIsland();
@@ -1381,5 +1390,6 @@ const LastFm = (() => {
   Fx.set?.(eqState());
   renderControls(); renderTrack(); renderPlay(); renderVol(); applyState();
   call('update:get').then((u) => u && showUpdate(u)).catch(() => {});
-  await startActive();
+  if (Welcome.firstRun()) Welcome.open(true);
+  else await startActive();
 })();

@@ -9,6 +9,7 @@ const {pathToFileURL}=require('node:url');
 const root=process.argv[2]||'.';
 const baseline=root!=='.';
 function setup(){
+  localStorage.setItem('music-island:welcome-v1','1');
   window.__z0=screen.width/460;
   const counts=window.counts={raf:0,eq:0,grid:0,wave:0,cells:0,layoutReads:0,fft:0};
   const repeat=setInterval.bind(window),clearRepeat=clearInterval.bind(window);

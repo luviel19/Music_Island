@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Music Island</string>
+    <string name="tile_name">Остров</string>
     <string name="a11y_description">Показывает остров над строкой состояния. По названию активного приложения скрывает его в выбранных играх и программах. При появлении системной панели снимка временно убирает остров. Содержимое окон других приложений не читается.</string>
 </resources>

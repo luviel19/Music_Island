@@ -104,6 +104,8 @@ static class Program
     static StreamWriter Out; static StreamReader In;
     static bool? lastAuthed; static float? desiredVol; static float lastVol = -2; static string lastDbg; static bool embedMode;
     static Form form; static WebView2 view; static IntPtr owner;
+    static string service = "sp", label = "Spotify", site = "open.spotify.com";
+    static string Home { get { return "https://" + site + "/"; } }
     static readonly string[] Allowed = {
         "spotify.com", "scdn.co", "spotifycdn.com", "spotify.link", "accounts.google.com", "google.com", "gstatic.com",
         "facebook.com", "fbcdn.net", "apple.com", "recaptcha.net", "hcaptcha.com", "cloudflare.com", "googleapis.com"
@@ -135,6 +137,12 @@ static class Program
     {
         Uri u;
         if (!Uri.TryCreate(url, UriKind.Absolute, out u) || u.Scheme != "https") return false;
+        if (service != "sp")
+        {
+            string root = service == "apple" ? "apple.com" : "deezer.com";
+            return u.Host == root || u.Host.EndsWith("." + root) || u.Host == "accounts.google.com" ||
+                u.Host == "appleid.apple.com" || u.Host == "account.apple.com" || u.Host == "www.facebook.com";
+        }
         foreach (var d in Allowed) if (u.Host == d || u.Host.EndsWith("." + d)) return true;
         return false;
     }
@@ -150,7 +158,11 @@ static class Program
         {
             if (args[i] == "--owner") long.TryParse(args[i + 1], out ownerVal);
             else if (args[i] == "--profile") profile = args[i + 1];
+            else if (args[i] == "--service") service = args[i + 1];
         }
+        if (service == "apple") { label = "Apple Music"; site = "music.apple.com"; }
+        else if (service == "deezer") { label = "Deezer"; site = "www.deezer.com"; }
+        else if (service != "sp") return;
         owner = new IntPtr(ownerVal);
         if (string.IsNullOrEmpty(profile)) profile = Path.Combine(Path.GetTempPath(), "music-island-spotify");
         Application.EnableVisualStyles();
@@ -159,11 +171,12 @@ static class Program
         {
             FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true,
             StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(-32000, -32000, 420, 600),
-            BackColor = Color.FromArgb(18, 18, 18), Text = "Music Island: Spotify"
+            BackColor = Color.FromArgb(18, 18, 18), Text = "Music Island: " + label
         };
         view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(18, 18, 18) };
         var bar = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.FromArgb(18, 18, 18) };
-        var cap = new Label { Text = "Spotify", ForeColor = Color.FromArgb(179, 179, 179), AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        var cap = new Label { Text = label, ForeColor = Color.FromArgb(179, 179, 179), AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        view.SourceChanged += (sender, args2) => { if (view.Source != null) cap.Text = label + "   ·   " + view.Source.Host; };
         var close = new Button { Text = "✕", Dock = DockStyle.Right, Width = 44, FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(18, 18, 18), Cursor = Cursors.Hand, TabStop = false };
         close.FlatAppearance.BorderSize = 0;
         close.FlatAppearance.MouseOverBackColor = Color.FromArgb(232, 17, 35);
@@ -194,13 +207,20 @@ static class Program
     {
         try
         {
-            var env = await CoreWebView2Environment.CreateAsync(null, profile, new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --app-user-model-id=MusicIsland.Spotify"));
+            var env = await CoreWebView2Environment.CreateAsync(null, profile, new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --app-user-model-id=MusicIsland." + (service == "sp" ? "Spotify" : service)));
             await view.EnsureCoreWebView2Async(env);
             var c = view.CoreWebView2;
             c.Settings.AreDevToolsEnabled = false;
             c.Settings.IsStatusBarEnabled = false;
             c.Settings.IsGeneralAutofillEnabled = false;
             c.Settings.IsPasswordAutosaveEnabled = false;
+            c.Settings.AreHostObjectsAllowed = false;
+            c.DownloadStarting += (s, e) => e.Cancel = true;
+            c.PermissionRequested += (s, e) => {
+                if (e.PermissionKind == CoreWebView2PermissionKind.Camera || e.PermissionKind == CoreWebView2PermissionKind.Microphone ||
+                    e.PermissionKind == CoreWebView2PermissionKind.Geolocation || e.PermissionKind == CoreWebView2PermissionKind.Notifications)
+                    e.State = CoreWebView2PermissionState.Deny;
+            };
             // Окна-вкладки (вход через соцсети) открываем в этом же плеере, чужие сайты передаём браузеру по умолчанию
             c.NewWindowRequested += (s, e) =>
             {
@@ -217,20 +237,48 @@ static class Program
                 try { Emit("embed", "data", Json.DeserializeObject(e.WebMessageAsJson)); } catch { }
             };
             c.DocumentTitleChanged += (s, e) => Emit("title", "title", c.DocumentTitle);
-            c.NavigationCompleted += (s, e) => Emit("loaded");
-            c.SourceChanged += (s, e) => Emit("url", "url", c.Source);
+            c.NavigationCompleted += (s, e) => {
+                if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+                    Emit("loadfailed", "reason", e.WebErrorStatus.ToString());
+                else if (e.IsSuccess) Emit("loaded");
+            };
+            c.SourceChanged += (s, e) => { if (service == "sp" && c.Source.StartsWith(Home)) Emit("url", "url", c.Source.Split('?', '#')[0]); };
             c.ProcessFailed += (s, e) => Emit("error", "msg", "Процесс веб-плеера завершился: " + e.ProcessFailedKind);
-            c.Navigate("https://open.spotify.com/");
+            c.Navigate(Home);
             var rd = new Dictionary<string, object> { { "ev", "ready" }, { "pid", Process.GetCurrentProcess().Id }, { "browserPid", (int)c.BrowserProcessId } };
             lock (OutLock) { Out.WriteLine(Json.Serialize(rd)); Out.Flush(); }
             // признак входа: только наличие cookie sp_dc, значение никуда не передаётся
+            bool checking = false;
+            int confirmed = 0;
             var t = new System.Windows.Forms.Timer { Interval = 1000 };
             t.Tick += async (s2, e2) =>
             {
+                if (checking) return;
+                checking = true;
                 try
                 {
-                    var cookies = await c.CookieManager.GetCookiesAsync("https://open.spotify.com");
-                    bool authed = cookies.Exists(k => k.Name == "sp_dc");
+                    bool authed = false;
+                    if (service == "sp")
+                    {
+                        var cookies = await c.CookieManager.GetCookiesAsync(Home);
+                        authed = cookies.Exists(k => k.Name == "sp_dc");
+                    }
+                    else if (c.Source.StartsWith(Home, StringComparison.OrdinalIgnoreCase) && form.Visible)
+                    {
+                        // The generic account button also appears while the guest page loads.
+                        // Check only a boolean, never read login fields, cookies or account data.
+                        string test = service == "apple"
+                            ? "window.MusicKit?.getInstance?.()?.isAuthorized === true || visible('[data-testid=sign-out-button]')"
+                            : "visible('[data-testid=header-user-menu], [data-testid=user-profile-menu], a[href$=\"/logout\"]')";
+                        string probe = "(()=>{if(location.origin!==" + Json.Serialize("https://" + site) +
+                            " || document.readyState!=='complete')return false;" +
+                            "const visible=q=>!!document.querySelector(q)?.getClientRects().length;" +
+                            "return !visible('[data-testid=login-button],[data-testid=sign-in-button]') && (" + test + ")})()";
+                        bool verified = await c.ExecuteScriptAsync(probe) == "true";
+                        confirmed = verified ? Math.Min(confirmed + 1, 2) : 0;
+                        authed = confirmed == 2;
+                    }
+                    else authed = lastAuthed ?? false;
                     if (authed != lastAuthed) { lastAuthed = authed; Emit("auth", "authed", authed); }
                     float cur = WinAudio.Apply(Process.GetCurrentProcess().Id, desiredVol);
                     string dbg = WinAudio.LastErr + "|" + WinAudio.Sessions + "|" + WinAudio.Matched;
@@ -238,6 +286,7 @@ static class Program
                     if (cur >= 0 && Math.Abs(cur - lastVol) > 0.005f) { lastVol = cur; Emit("volume", "v", Math.Round(cur, 2)); }
                 }
                 catch { }
+                finally { checking = false; }
             };
             t.Start();
         }
@@ -290,11 +339,11 @@ static class Program
             case "volume": // 0..1: громкость звуковой сессии веб-плеера в Windows (точная и читаемая)
                 desiredVol = (float)Convert.ToDouble(o["v"]);
                 break;
-            case "nav": // только страницы open.spotify.com
+            case "nav":
                 {
                     string u = o.ContainsKey("url") ? (string)o["url"] : "";
                     Uri uu; embedMode = false;
-                    if (view.CoreWebView2 != null && Uri.TryCreate(u, UriKind.Absolute, out uu) && uu.Scheme == "https" && uu.Host == "open.spotify.com") view.CoreWebView2.Navigate(u);
+                    if (view.CoreWebView2 != null && Uri.TryCreate(u, UriKind.Absolute, out uu) && uu.Scheme == "https" && uu.Host == site) view.CoreWebView2.Navigate(u);
                 }
                 break;
             case "click": // нажатие мышью в точке страницы (x, y в пикселях страницы)
@@ -322,13 +371,13 @@ static class Program
                 break;
             case "home":
                 embedMode = false;
-                if (view.CoreWebView2 != null) view.CoreWebView2.Navigate("https://open.spotify.com/");
+                if (view.CoreWebView2 != null) view.CoreWebView2.Navigate(Home);
                 break;
             case "logout": // выход из аккаунта: куки, хранилище и кэш профиля
                 if (view.CoreWebView2 != null)
                 {
                     await view.CoreWebView2.Profile.ClearBrowsingDataAsync();
-                    view.CoreWebView2.Navigate("https://open.spotify.com/");
+                    view.CoreWebView2.Navigate(Home);
                     lastAuthed = null;
                     Emit("loggedout");
                 }

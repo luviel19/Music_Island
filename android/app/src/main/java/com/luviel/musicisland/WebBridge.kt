@@ -15,7 +15,7 @@ import java.net.URL
 
 /** Настройки острова, те же ключи, что в десктопной версии (src/app.js ждёт именно их). */
 object WebSettings {
-    private const val SOURCES = "ym sc yt media" // Spotify и Звук в Android-версию пока не перенесены
+    private const val SOURCES = "ym sc yt media radio"
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("web", Context.MODE_PRIVATE)
 
     private fun defaults() = JSONObject()

@@ -467,6 +467,7 @@ function buildMenu() {
     ...(activeProvider().modes || []).map((m) => ({ label: m.label, type: 'radio', checked: S.mode === m.id, click: () => send(`mode:${m.id}`) })),
     { type: 'separator' },
     { label: 'Настройки острова', click: () => { showIsland(); send('studio:look'); } },
+    { label: 'Мастер первого запуска', click: () => { showIsland(); send('welcome'); } },
     { label: 'Комната прослушивания', click: () => { showIsland(); send('studio:room'); } },
     { label: 'Устройства и пульт', click: () => send('studio:link') },
     { label: 'Оформление', submenu: [
@@ -509,7 +510,7 @@ function buildMenu() {
       click: () => centerOn(screen.getAllDisplays().find((x) => x.id === d.id) || screen.getPrimaryDisplay()),
     })) }] : []),
     { type: 'separator' },
-    ...providers.map((p) => ({ label: `Выйти из ${p.name}`, click: () => { p.handlers.logout(); send(`logout:${p.id}`); } })),
+    ...providers.filter(p => p.handlers.logout).map((p) => ({ label: `Выйти из ${p.name}`, click: () => { p.handlers.logout(); send(`logout:${p.id}`); } })),
     // пункт есть, только если провайдер Spotify зарегистрирован и умеет отдавать диагностику
     ...providers.filter((p) => p.id === 'sp' && p.handlers.diag).map((p) => ({ label: 'Spotify: скопировать диагностику', click: () => clipboard.writeText(JSON.stringify(p.handlers.diag(), null, 2)) })),
     { label: 'Закрыть', click: () => app.quit() },

@@ -105,7 +105,7 @@ android {
         applicationId = "com.luviel.musicisland"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
+        versionCode = 18
         versionName = islandVersion
         buildConfigField("boolean", "DISCORD_SDK", withDiscord.toString())
         val discordId = packageJson["discordApplicationId"] as String
@@ -123,6 +123,10 @@ android {
         signingConfigs.getByName("debug").storeFile = file(key)
     }
     buildTypes {
+        debug {
+            // Локальная подпись отличается от релизной. Тестовую версию ставим рядом с основной.
+            applicationIdSuffix = ".preview"
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")

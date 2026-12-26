@@ -1,0 +1,105 @@
+/* One panel within the existing island. Sizes are reported via win:box. */
+#island[data-state="welcome"] { --w:444px; --h:366px; --r:36px; }
+#island[data-state="welcome"] .l-welcome {
+  width:444px; height:366px; opacity:1; pointer-events:auto; filter:none; transform:translateX(-50%);
+  display:flex; flex-direction:column; padding:16px 24px 23px; z-index:12; text-align:center;
+  background:radial-gradient(ellipse at 50% -40%, #403361 0%, transparent 62%),#101016;
+  color:#faf9ff; border:1px solid #ffffff14; border-radius:inherit;
+}
+#welcome[hidden] {display:none!important}
+#welcome header,#welcome footer {display:flex;align-items:center;justify-content:center;flex:none}
+#welcome header {height:29px;justify-content:space-between}
+#welcome header>div {width:75px;text-align:left}
+#welcome header>div:last-child {text-align:right}
+#welcome button {font-size:13px;font-weight:550;color:#cac7d9;transition:background .16s, color .16s, transform .2s}
+#welcome button:hover {color:white}
+#welcome button:active {transform:scale(.965)}
+#welcome button:focus-visible {outline:2px solid #bdabff;outline-offset:2px}
+#welcome button:disabled {opacity:.65}
+#welcome header button {padding:7px}
+.welcome-steps,.welcome-bars {display:flex;align-items:center;justify-content:center;gap:5px}
+.welcome-steps i {width:6px;height:6px;border-radius:4px;background:#ffffff2b}
+.welcome-steps .active {width:20px;background:#c1afff}
+.welcome-steps .past {background:#a18ee4}
+#welcome main {display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;flex:1;animation:setup-in .4s var(--ease-out) both}
+#welcome.debut[data-step=hello] main {animation-delay:.48s}
+#welcome h2 {margin:0 0 7px;font-size:23px;line-height:1.16;font-weight:680;letter-spacing:-.65px}
+#welcome p {margin:0 auto;max-width:354px;font-size:13.5px;line-height:1.45;color:#c0bdce;overflow-wrap:anywhere}
+#welcome footer {gap:12px}
+#welcome footer:empty,.welcome-error:empty {display:none}
+#welcome .welcome-next {min-width:176px;padding:13px 22px; background:#ece7ff;color:#1c1534;font-weight:680;border-radius:24px;font-size:14px}
+#welcome .welcome-next:hover {background:#fff;color:#1c1534;box-shadow:0 0 24px #a88dff40}
+.welcome-error {color:#ffb29f;line-height:1.2;font-size:12px;padding:5px 0}
+.welcome-art {width:100%;height:100px;margin-bottom:12px;display:grid;place-items:center;position:relative}
+.welcome-art:before,.welcome-sample:before {content:"";position:absolute;inset:5px 66px;background:linear-gradient(112deg,#57c2ff,#915bff 50%,#ff7b99);filter:blur(24px);opacity:.68;border-radius:50%}
+.welcome-art>div {display:grid;place-items:center;width:127px;height:61px;border-radius:41px;background:#090810;box-shadow:inset 0 1px 2px #ffffff57,0 10px 24px #06041c8a;z-index:1}
+.welcome-bars {gap:3px;position:relative}
+.welcome-bars i {width:3px;border-radius:3px;animation:setup-meter 1.15s ease-in-out infinite alternate;background:#c9afff}
+.welcome-bars i:nth-child(-n+4) {background:#9cd8ff}
+.welcome-bars i:nth-last-child(-n+4) {background:#ffb5ce}
+#welcome[data-step=hello] h2 {font-size:31px;letter-spacing:-1px}
+#welcome[data-step=hello] footer button {width:202px}
+.welcome-sample {position:relative;display:flex;align-items:center;gap:12px;text-align:left;background:linear-gradient(114deg,#414568,#181321 72%);box-shadow:inset 0 0 0 1px #ffffff18,0 7px 15px #0005;border-radius:32px;width:272px;padding:9px 18px 9px 10px;margin:17px 0;transition:.3s}
+.welcome-sample:before {inset:6px 16px;z-index:-1;opacity:.38}
+.welcome-sample small {display:block;font-size:11px;color:#ddd9ee}
+.welcome-sample .welcome-bars {margin-left:auto;transform:scale(.8)}
+.sample-artwork {width:41px;height:41px;border-radius:50%;background:radial-gradient(circle at 30% 16%,#ffcf97,transparent 48%),linear-gradient(135deg,#fc92a2,#6044e3 54%,#263063);box-shadow:inset 0 0 0 1px #ffffff35}
+.welcome-sample[data-theme=glass] {background:#e2d7ff32;box-shadow:inset 0 1px 3px #ffffff78,0 5px 16px #2224}
+.welcome-sample[data-theme=amoled] {background:#000}
+.welcome-sample[data-theme=neon] {background:#121021;box-shadow:inset 0 0 0 1.5px #ab87ff,0 0 19px #ac70ff80}
+.welcome-sample[data-theme=aurora] {background:linear-gradient(118deg,#723b9e,#323e78,#207671)}
+.welcome-sample[data-theme=vinyl] {background:#1a1717}
+.welcome-sample[data-theme=vinyl] .sample-artwork {background:repeating-radial-gradient(circle,#fb9666 0 5px,#141418 6px 8px,#333 9px 10px)}
+.welcome-sample[data-theme=particles] {background:radial-gradient(circle,#ffffff69 .8px,transparent 1.2px) 2px 0/19px 15px,linear-gradient(107deg,#552361,#1b2034)}
+.welcome-themes,.welcome-grid {display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+#welcome .welcome-themes button {background:#ffffff0f;border-radius:16px;padding:7px 15px}
+#welcome .welcome-themes button[aria-pressed=true] {background:#ded3ff;color:#241742}
+#welcome .welcome-unlock {display:flex;align-items:center;gap:8px;font-size:12px;margin:7px 0 0;padding:4px}
+.welcome-unlock strong {color:#d8baff}
+.welcome-unlock svg {width:22px;height:22px}
+.welcome-grid {margin-top:19px;width:100%;gap:9px}
+#welcome .welcome-grid button {width:91px;height:82px;display:flex;align-items:center;justify-content:center;gap:7px;flex-direction:column;font-size:11.5px;background:#ffffff0a;box-shadow:inset 0 0 0 1px #ffffff10;border-radius:18px;color:#f0eef9}
+#welcome .welcome-grid button:hover,#welcome .welcome-themes button:not([aria-pressed=true]):hover {background:#ad94ff30;color:white}
+#welcome .welcome-grid button[aria-pressed=true] {box-shadow:inset 0 0 0 1px #bc9eff;background:#a596ff22}
+.welcome-grid svg {width:36px;height:36px}
+.welcome-logo svg {width:61px;height:61px;margin-bottom:14px}
+.welcome-check {width:62px;height:62px;fill:#68ecab;margin-bottom:20px;animation:setup-in .45s var(--ease) both}
+.welcome-check path {stroke:#073726;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-dasharray:1;animation:setup-tick .44s .12s both}
+.welcome-wait {margin:15px 0;font-size:13px;color:#d4beff;max-width:350px;overflow-wrap:anywhere}
+.welcome-devices {display:flex;align-items:center;justify-content:center;height:73px;width:133px;margin-bottom:25px;position:relative;background:radial-gradient(ellipse,#443471,transparent 74%)}
+.welcome-devices:before,.welcome-devices:after {content:"";position:absolute;border:3px solid #ddd6ff;border-radius:9px}
+.welcome-devices:before {width:91px;height:54px;left:0;top:3px;box-shadow:inset 0 -7px #c9b9ff40}
+.welcome-devices:after {width:28px;height:49px;right:4px;bottom:1px;background:linear-gradient(152deg,#907dff,#241e38);box-shadow:0 0 0 5px #17131f}
+.welcome-devices i {height:21px;width:5px;background:#a693ff;border-radius:4px;margin:2px;transform:translate(-18px,-3px)}
+.welcome-devices i:nth-child(2) {height:35px}
+.welcome-qr {display:flex;align-items:center;gap:16px;margin-top:13px;color:#c7c1d5}
+#welcome .pair-qr {width:144px;height:144px;image-rendering:pixelated;background:white;border-radius:12px}
+.welcome-qr b,.welcome-code {display:block;font-size:23px;margin-top:6px;color:white;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.welcome-code {font-size:36px;letter-spacing:6px;margin:14px}
+#unlockFx {display:none}
+#island[data-state=compact] #unlockFx.visible {display:grid;position:absolute;inset:0;place-items:center;background:#08080b;z-index:15;pointer-events:none;animation:unlock-card 1.6s both}
+#unlockFx svg {position:absolute;width:32px;height:32px;margin:0}
+.welcome-face {stroke:#d9ceff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#unlockFx .welcome-face {animation:unlock-face .8s both}
+#unlockFx .scan {stroke:#a8e8ff;stroke-width:2;animation:unlock-scan .4s ease-in-out alternate 2}
+#unlockFx .welcome-check {animation:setup-in .3s .8s both}
+#unlockFx .welcome-check path {animation-delay:.85s}
+@keyframes unlock-face {0%,75% {opacity:1}100% {opacity:0;transform:scale(.6)}}
+@keyframes unlock-card {0%,100% {opacity:0}12%,85% {opacity:1}}
+@keyframes unlock-scan {from{transform:translateY(-13px)}to{transform:translateY(13px)}}
+@keyframes setup-in {from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes setup-meter {from{transform:scaleY(.4)}to{transform:scaleY(1)}}
+@keyframes setup-tick {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+html:not(.still) #island[data-state=welcome]:has(.debut[data-step=hello]) {animation:welcome-dot .94s var(--ease-out) both}
+@keyframes welcome-dot {
+  0% {clip-path:inset(12px 217px 344px round 40px);opacity:0}
+  18% {clip-path:inset(7px 208px 329px round 40px);opacity:1}
+  44% {clip-path:inset(0 100px 326px round 40px)}
+  100% {clip-path:inset(0 round 36px)}
+}
+.still #welcome *, .still #welcome *:before {animation:none!important;transition:none!important}
+#menu {max-height:292px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+#altSrc {gap:4px}
+#altSrc .alt {width:27px;height:27px}
+#altSrc .alt svg {width:22px;height:22px}
+.mobile #welcome .welcome-grid button {width:120px}

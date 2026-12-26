@@ -10,11 +10,17 @@ const path = require('path');
 
 const PANEL_W = 760, PANEL_H = 640, TOP_GAP = 236; // панель под островом (самая высокая форма входа — 226)
 
-module.exports = function createSpotify(ctx) {
+const sites = {
+  sp: { name: 'Spotify', host: 'open.spotify.com' },
+  apple: { name: 'Apple Music', host: 'music.apple.com', search: '/search?term=' },
+  deezer: { name: 'Deezer', host: 'www.deezer.com', search: '/search/' },
+};
+module.exports = function createWebPlayer(ctx, id = 'sp') {
+  const site = sites[id], spotify = id === 'sp';
   let proc = null, buf = '', ready = false, visible = false, authed = null, title = '', error = '';
   let pids = {}, lastHint = null, lastMedia = null, volume = null, ownAudio = false;
   const PAGES = { home: 'https://open.spotify.com/', tracks: 'https://open.spotify.com/collection/tracks', playlists: 'https://open.spotify.com/collection/playlists', queue: 'https://open.spotify.com/queue' };
-  let pageUrl = '', preloaded = false;
+  let pageUrl = '', preloaded = false, loadError = '';
   const events = []; // кольцевой журнал: только имена событий и ошибки, без cookie, токенов и данных аккаунта
   const log = (m) => { events.push(`${new Date().toISOString().slice(11, 19)} ${m}`); if (events.length > 40) events.shift(); };
 
@@ -22,7 +28,7 @@ module.exports = function createSpotify(ctx) {
     ctx.app.isPackaged ? process.resourcesPath : ctx.root,
     'bin', 'spotify-host', 'SpotifyHost.exe',
   );
-  const profileDir = () => path.join(ctx.app.getPath('userData'), 'spotify-profile');
+  const profileDir = () => path.join(ctx.app.getPath('userData'), (spotify ? 'spotify' : id) + '-profile');
   const available = () => process.platform === 'win32' && fs.existsSync(exe());
   const send = (o) => { try { proc?.stdin.write(JSON.stringify(o) + '\n'); } catch { /* процесс уже закрыт */ } };
   const media = () => ctx.provider('media').handlers;
@@ -31,16 +37,17 @@ module.exports = function createSpotify(ctx) {
     if (o.ev !== 'title' && o.ev !== 'url' && o.ev !== 'loaded') log(o.ev === 'error' ? `error ${o.msg}` : o.ev === 'auth' ? `auth ${o.authed}` : o.ev);
     if (o.ev === 'ready') {
       ready = true; error = ''; pids = { helper: o.pid, webview2: o.browserPid };
-      const v = ctx.data('sp').volume;
+      const v = ctx.data(id).volume;
       if (typeof v === 'number') send({ cmd: 'volume', v }); // громкость запоминается между запусками
     }
     else if (o.ev === 'auth') {
       authed = !!o.authed;
-      if (authed && !visible && !preloaded) { preloaded = true; send({ cmd: 'nav', url: PAGES.tracks }); } // «Моя музыка» потом срабатывает сразу
+      if (spotify && authed && !visible && !preloaded) { preloaded = true; send({ cmd: 'nav', url: PAGES.tracks }); }
     }
     else if (o.ev === 'url') pageUrl = String(o.url || '');
     else if (o.ev === 'volume') volume = o.v;
-    else if (o.ev === 'loaded') loadedWaiters.splice(0).forEach((f) => f());
+    else if (o.ev === 'loaded') { loadError = ''; loadedWaiters.splice(0).forEach((f) => f()); }
+    else if (o.ev === 'loadfailed') loadError = 'Страница не загрузилась. Проверьте соединение и повторите вход.';
     else if (o.ev === 'queue') queueWaiters.splice(0).forEach((f) => f(o));
     else if (o.ev === 'audiodbg') {
       log('audio ' + o.d);
@@ -56,13 +63,15 @@ module.exports = function createSpotify(ctx) {
 
   function launch() {
     if (proc) return;
-    if (!available()) throw new Error('Не найден модуль веб-плеера Spotify (bin/spotify-host)');
+    if (!available()) throw new Error('Не найден модуль веб-плеера. Выполните npm run build:spotify');
     const win = ctx.getWindow();
     const hwnd = win ? win.getNativeWindowHandle().readBigUInt64LE(0).toString() : '0';
     ready = false; visible = false; authed = null; title = ''; error = ''; buf = ''; pageUrl = ''; preloaded = false;
-    proc = spawn(exe(), ['--owner', hwnd, '--profile', profileDir()], { windowsHide: false });
+    loadError = ''; lastMedia = null; volume = null;
+    const child = proc = spawn(exe(), ['--owner', hwnd, '--profile', profileDir(), '--service', id], { windowsHide: true });
     proc.stdout.setEncoding('utf8');
     proc.stdout.on('data', (chunk) => {
+      if (child !== proc) return;
       buf += chunk;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
@@ -73,8 +82,8 @@ module.exports = function createSpotify(ctx) {
       }
     });
     proc.stderr.on('data', () => {});
-    proc.on('exit', (code) => { log(`exit ${code}`); proc = null; ready = false; visible = false; pids = {}; });
-    proc.on('error', (e) => { log(`spawn error ${e.message}`); proc = null; error = e.message; });
+    proc.on('exit', (code) => { if (child !== proc) return; log(`exit ${code}`); proc = null; ready = false; visible = false; pids = {}; });
+    proc.on('error', (e) => { if (child !== proc) return; log(`spawn error ${e.message}`); proc = null; error = e.message; });
   }
 
   function stop() {
@@ -87,7 +96,7 @@ module.exports = function createSpotify(ctx) {
     const win = ctx.getWindow();
     const b = win.getBounds();
     const wa = ctx.screen.getDisplayMatching(b).workArea;
-    const w = Math.min(PANEL_W, wa.width), h = Math.min(PANEL_H, wa.height);
+    const w = Math.min(spotify ? PANEL_W : 980, wa.width), h = Math.min(PANEL_H, wa.height);
     let x = Math.round(b.x + (b.width - w) / 2);
     let y = b.y + TOP_GAP;
     if (y + h > wa.y + wa.height) y = Math.max(wa.y, b.y - h + 10);
@@ -155,14 +164,16 @@ module.exports = function createSpotify(ctx) {
       launch();
       media().start();
       // Сессия нашего плеера: свой AppUserModelId, а если Windows его не применила — только WebView2-сессия, чьё название совпало с заголовком страницы (чужие плееры не берём)
-      media().cmd({ type: 'filter', value: 'MusicIsland.Spotify', fallback: 'msedgewebview2' });
+      media().cmd({ type: 'filter', value: 'MusicIsland.' + (spotify ? 'Spotify' : id), fallback: 'msedgewebview2' });
       lastHint = null; ownAudio = false;
       return { available: true };
     },
     stop: () => { stop(); return true; },
     state: async () => {
-      const st = { proc: proc ? (ready ? 'ready' : 'starting') : 'off', authed, visible, title, error, volume };
-      if (ready && authed) {
+      const unavailable = /скоро будет доступен в вашей стране|not available in your country|^Availability - Spotify/i.test(title);
+      const st = { proc: proc ? (ready ? 'ready' : 'starting') : 'off', authed, visible, title, error, volume,
+        notice: unavailable ? site.name + ' сейчас недоступен в этом регионе' : loadError };
+      if (ready && (authed || !spotify)) {
         if (title !== lastHint) { lastHint = title; media().cmd({ type: 'hint', value: title }); }
         st.media = lastMedia = await media().state();
       }
@@ -188,7 +199,7 @@ module.exports = function createSpotify(ctx) {
     hide: () => { send({ cmd: 'hide' }); return true; },
     volume: ({ v }) => {
       v = Math.min(1, Math.max(0, +v || 0));
-      ctx.data('sp').volume = v; ctx.save();
+      ctx.data(id).volume = v; ctx.save();
       send({ cmd: 'volume', v });
       return true;
     },
@@ -205,7 +216,9 @@ module.exports = function createSpotify(ctx) {
     search: ({ q, kind }) => {
       const t = String(q || '').trim().slice(0, 100);
       if (!t) return false;
-      send({ cmd: 'nav', url: 'https://open.spotify.com/search/' + encodeURIComponent(t) + (kind === 'albums' ? '/albums' : '') });
+      const url = spotify ? 'https://open.spotify.com/search/' + encodeURIComponent(t) + (kind === 'albums' ? '/albums' : '')
+        : 'https://' + site.host + site.search + encodeURIComponent(t);
+      send({ cmd: 'nav', url });
       return handlers.show();
     },
     home: () => { send({ cmd: 'home' }); return true; },
@@ -216,5 +229,6 @@ module.exports = function createSpotify(ctx) {
     },
   };
 
-  return { id: 'sp', name: 'Spotify', hosts: ['open.spotify.com', 'spotify.com'], modes: [], handlers, dispose: stop };
+  if (!spotify) for (const k of ['queue','queuePlay','nav','diag']) delete handlers[k];
+  return { id, name: site.name, hosts: spotify ? [site.host, 'spotify.com'] : [site.host], modes: [], handlers, dispose: stop };
 };

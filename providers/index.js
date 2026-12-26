@@ -6,6 +6,9 @@
 const FACTORIES = [
   require('./ym'),
   require('./sp'),  // Spotify: веб-плеер на WebView2 (native/spotify-host)
+  ctx => require('./sp')(ctx, 'apple'),
+  ctx => require('./sp')(ctx, 'deezer'),
+  () => ({ id: 'radio', name: 'Интернет-радио', modes: [], handlers: {} }),
   require('./sc'),
   require('./yt'),
   require('./media'),

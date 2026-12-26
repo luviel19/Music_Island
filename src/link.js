@@ -18,7 +18,8 @@ window.LinkUI=(()=>{
    return thumbnail;
  }
  try{config=JSON.parse(localStorage.getItem('island:desktop')||'{}')}catch{}
- const current=()=>MusicLibrary.track(S.source,T.track);
+ // New players still work with Connect servers that know only the original source ids.
+ const current=()=>MusicLibrary.track(['apple','deezer','radio'].includes(S.source)?'media':S.source,T.track);
  const same=t=>t&&S.source===t.source&&String(T.track?.id)===String(t.id);
  function snapshot(){
    const track=current();
@@ -329,10 +330,11 @@ window.LinkUI=(()=>{
  const icon=name=>'<svg aria-hidden="true"><use href="#i-'+name+'"></use></svg>';
  const entry=$('#toDevices');
  const shown=()=>panel?.isConnected&&island.dataset.state==='studio'&&MI.tab==='link';
- const watching=()=>!!(shown()||MI.remoteStage())&&!window.miIdle&&!document.hidden;
+ const watching=()=>!!(shown()||MI.remoteStage()||Welcome.pairing())&&!window.miIdle&&!document.hidden;
  const relay=phone?(...args)=>host.raw('studio:relay',...args):null;
  const link=createIslandLink({phone,raw:host.raw,execute,snapshot,watch:watching,render(){
      draw();
+     Welcome.refreshPair();
      if(phone&&MI.remoteStage())syncVisuals();
      wakeLink();
    },notify:MI.notice,relay,
@@ -608,7 +610,7 @@ window.LinkUI=(()=>{
    if(link.fast()||dcEnabled||receivedPhones.size)loopTimer=setTimeout(loop,235);
  }
  void initDiscord();
- void link.init();
+ const pairedReady=link.init();
  function loop(){
    try{
      link.step();
@@ -641,7 +643,12 @@ window.LinkUI=(()=>{
  loop();
  return {controls,discordControls,desktop,deviceName,roomApi:link.roomApi,refreshStats:link.refreshStats,statsError:()=>ui.statsError,discordActive:()=>dcEnabled,discordChanged:()=>{if(dcEnabled)queueMicrotask(syncDiscord)},resume:link.resume,peer:()=>ui.online?ui.peer:null,position,
    send:link.run,lyricMode:()=>link.observing()||(!phone&&link.activeLan()),
-   pairEvent:async name=>{try{if(name==='lan'){await link.refresh();MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
+   setupPair:{ui,ready:pairedReady,invite:link.invite,approve:link.approve,square,
+     cancel(){
+       if(ui.saved||ui.mode!=='cloud')return;
+       if(['loading','waiting','confirm'].includes(ui.phase))return link.forget(ui.phase==='loading'||!ui.host);
+     }},
+   pairEvent:async name=>{try{if(name==='lan'){await link.refresh();if(!S.setup)MI.open('link')}else await link.scan()}catch(e){MI.notice(e.message)}},
    render(root){panel=root;version='';local=false;draw();link.step();wakeLink()}
  };
 
