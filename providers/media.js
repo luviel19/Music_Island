@@ -2,7 +2,6 @@
 // Подхватывает Spotify (приложение и веб-плеер), YouTube Music, браузер и любые плееры — без аккаунтов.
 const { spawn, execFile } = require('child_process');
 const path = require('path');
-const { app } = require('electron');
 
 // Имя и значок приложения, которое сейчас играет (по AppUserModelId из SMTC). Нужны, когда плеер не передаёт обложку.
 // Имя берём из меню «Пуск», значок — из ярлыка или запущенного процесса. Для приложений из Store значка нет — остаётся заглушка.
@@ -31,7 +30,7 @@ if (-not $target -and $id -match '\.exe$') {
 @{ name = $name; target = $target } | ConvertTo-Json -Compress
 `;
 const infoCache = new Map(); // aumid -> { name, icon } | 'wait'
-function appInfo(aumid) {
+function appInfo(aumid, app) {
   if (!aumid) return null;
   const c = infoCache.get(aumid);
   if (c) return c === 'wait' ? null : c;
@@ -49,7 +48,7 @@ function appInfo(aumid) {
   return null;
 }
 
-module.exports = function createMedia() {
+module.exports = function createMedia({ app }) {
   let proc = null, buf = '', cover = '';
   let state = { ready: false };
 
@@ -73,7 +72,7 @@ module.exports = function createMedia() {
           const o = JSON.parse(line);
           if ('thumb' in o) { cover = o.thumb || ''; delete o.thumb; }
           if (!o.active) cover = '';
-          const info = o.active ? appInfo(o.aumid) : null;
+          const info = o.active ? appInfo(o.aumid, app) : null;
           state = { ready: true, ...o, cover, appName: info?.name || '', appIcon: info?.icon || '' };
         } catch { /* битая строка */ }
       }
